@@ -13,6 +13,18 @@ ARG VITE_KEYCLOAK_REALM=""
 ENV VITE_KEYCLOAK_REALM=${VITE_KEYCLOAK_REALM}
 ARG VITE_KEYCLOAK_CLIENT_ID=""
 ENV VITE_KEYCLOAK_CLIENT_ID=${VITE_KEYCLOAK_CLIENT_ID}
+# Configuração OIDC genérica (opcional). Se VITE_OIDC_ISSUER_URL ficar vazio, o issuer
+# é montado com VITE_KEYCLOAK_URL + VITE_KEYCLOAK_REALM (compatibilidade).
+ARG VITE_OIDC_ISSUER_URL=""
+ENV VITE_OIDC_ISSUER_URL=${VITE_OIDC_ISSUER_URL}
+ARG VITE_OIDC_CLIENT_ID=""
+ENV VITE_OIDC_CLIENT_ID=${VITE_OIDC_CLIENT_ID}
+# Scopes solicitados ao IdP (vazio → openid).
+ARG VITE_OIDC_SCOPE=""
+ENV VITE_OIDC_SCOPE=${VITE_OIDC_SCOPE}
+# Caminho do claim de papéis no access token (vazio → realm_access.roles).
+ARG VITE_OIDC_ROLES_CLAIM=""
+ENV VITE_OIDC_ROLES_CLAIM=${VITE_OIDC_ROLES_CLAIM}
 RUN npm run build
 
 FROM docker.io/library/nginx:alpine

@@ -1,14 +1,10 @@
 import React from "react";
 import { BrowserRouter, Routes, Route, NavLink } from "react-router-dom";
-import keycloak from "./services/keycloak";
+import { tokenParsed, hasRole, logout } from "./services/oidc";
 import Configuracao from "./components/Configuracao";
 import Triagem from "./components/Triagem";
 import Atendimento from "./components/Atendimento";
 import Atendentes from "./components/Atendentes";
-
-function hasRole(role) {
-  return keycloak.hasRealmRole(role);
-}
 
 export default function App() {
   const isAdmin = hasRole("admin");
@@ -22,11 +18,11 @@ export default function App() {
         {(isAdmin || hasRole("atendente")) && <NavLink to="/triagem">Triagem</NavLink>}
         <NavLink to="/atendimento">Atendimento</NavLink>
         <span style={{ marginLeft: "auto" }}>
-          {keycloak.tokenParsed?.preferred_username}
+          {tokenParsed().preferred_username}
           {" | "}
-          <button onClick={() => { localStorage.clear(); keycloak.logout(); }}>Sair - Limpar Storage</button>
+          <button onClick={() => { localStorage.clear(); logout(); }}>Sair - Limpar Storage</button>
           {" | "}
-          <button onClick={() => keycloak.logout()}>Sair</button>
+          <button onClick={() => logout()}>Sair</button>
         </span>
       </nav>
       <div style={{ padding: 16 }}>

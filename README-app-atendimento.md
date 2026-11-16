@@ -14,7 +14,7 @@ Frontend React usado pelos **atendentes e administradores** da agência. Reúne,
 | Build/dev server | Vite 5 |
 | Rotas | `react-router-dom` 6 |
 | Data fetching | `swr` (revalidação/polling) |
-| Autenticação | `keycloak-js` 24 (OIDC) |
+| Autenticação | `oidc-client-ts` + `react-oidc-context` (OIDC genérico) |
 | Porta (dev) | `3001` |
 | Runtime (container) | build Node 20 → servido por Nginx |
 
@@ -67,7 +67,7 @@ A base da API vem de `VITE_API_URL`. Os helpers expostos são `api.get/post/put/
 
 ## Autenticação
 
-`keycloak-js` inicializado com `onLoad: "login-required"` (realm `fila-atendimento`, clientId `fila-atendimento`). A URL do Keycloak vem de `VITE_KEYCLOAK_URL` (padrão `http://localhost:8080`). A app só renderiza após autenticação.
+Login OIDC genérico (Authorization Code + PKCE S256) com `oidc-client-ts` + `react-oidc-context`, sem dependência de Keycloak. O `AuthProvider` fica em `src/index.jsx` e redireciona ao IdP se não houver sessão; a app só renderiza após autenticação. A configuração está em `src/services/oidc.js` (issuer e client_id; o resto vem do discovery). Os papéis e o claim `agencia` são lidos do **access token**. A renovação usa refresh token (`automaticSilentRenew`).
 
 ---
 
@@ -75,9 +75,13 @@ A base da API vem de `VITE_API_URL`. Os helpers expostos são `api.get/post/put/
 
 | Variável | Padrão | Descrição |
 |----------|--------|-----------|
-| `VITE_KEYCLOAK_URL` | `http://localhost:8080` | URL base do Keycloak. |
-| `VITE_KEYCLOAK_REALM` | `fila-atendimento` | Realm (opcional). |
-| `VITE_KEYCLOAK_CLIENT_ID` | `fila-atendimento` | client_id (opcional). O login usa PKCE S256. |
+| `VITE_OIDC_ISSUER_URL` | (derivado, ver abaixo) | Issuer do IdP OIDC. |
+| `VITE_OIDC_CLIENT_ID` | `fila-atendimento` | client_id público. O login usa PKCE S256. |
+| `VITE_OIDC_SCOPE` | `openid` | Scopes solicitados ao IdP. |
+| `VITE_OIDC_ROLES_CLAIM` | `realm_access.roles` | Caminho (com pontos) do claim de papéis no access token. |
+| `VITE_KEYCLOAK_URL` | `http://localhost:8080` | Legado: se `VITE_OIDC_ISSUER_URL` estiver vazio, o issuer vira `{URL}/realms/{REALM}`. |
+| `VITE_KEYCLOAK_REALM` | `fila-atendimento` | Legado, usado só na composição do issuer acima. |
+| `VITE_KEYCLOAK_CLIENT_ID` | `fila-atendimento` | Legado: fallback de `VITE_OIDC_CLIENT_ID`. |
 | `VITE_API_URL` | `""` (mesma origem) | Base da `api-atendimento` para as chamadas REST. |
 
 ---

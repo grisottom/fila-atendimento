@@ -338,15 +338,15 @@ nem sempre tem o formato `/realms/...`.
 específico de Keycloak no código nem nas variáveis.
 
 **Passos previstos:**
-- [ ] Escolher a biblioteca (`oidc-client-ts`, com `react-oidc-context` se ajudar no React) e
+- [x] Escolher a biblioteca (`oidc-client-ts`, com `react-oidc-context` se ajudar no React) e
   confirmar suporte a PKCE S256, renovação de token e logout com post-logout redirect.
-- [ ] Substituir `keycloak-js` nos dois apps, mantendo o comportamento atual: login obrigatório
+- [x] Substituir `keycloak-js` nos dois apps, mantendo o comportamento atual: login obrigatório
   antes de renderizar, `updateToken(30)` antes de cada chamada em `api.js`, renovação periódica e
   logout em caso de falha no painel.
-- [ ] Papéis: hoje vêm de `keycloak.hasRealmRole` (`realm_access.roles`). Ler do token e tornar o
+- [x] Papéis: hoje vêm de `keycloak.hasRealmRole` (`realm_access.roles`). Ler do token e tornar o
   claim configurável, já que outros IdPs usam outro (`roles`, `groups`...). Alinhar com o
   `JwtAuthenticationConverter` das APIs, que também lê `realm_access.roles`.
-- [ ] Variáveis de build: `VITE_OIDC_ISSUER_URL` e `VITE_OIDC_CLIENT_ID` (o realm deixa de existir
+- [x] Variáveis de build: `VITE_OIDC_ISSUER_URL` e `VITE_OIDC_CLIENT_ID` (o realm deixa de existir
   como conceito separado). Manter `VITE_KEYCLOAK_*` como fallback por um tempo ou atualizar tudo
   junto (Dockerfiles, `docker-compose`, READMEs dos apps).
 - [ ] Renomear `KEYCLOAK_URL` em `lib.sh` e o param `keycloak-url` da pipeline (k3d-cluster-istio-rancher)
