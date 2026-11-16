@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import keycloak from "../services/keycloak";
+import { tokenValido, logout } from "../services/oidc";
 
 const blinkKeyframes = `
 @keyframes blink {
@@ -23,10 +23,10 @@ export default function TelaChamadas({ agenciaId, painelNumero, onDesativar, use
     conectarSSE();
 
     // Renova o token periodicamente (TOKEN_REFRESH_MS, default 10 min) para manter
-    // a sessão do Keycloak ativa (evita expiração por SSO Session Idle de 30 min).
+    // a sessão do IdP ativa (evita expiração por inatividade da sessão SSO).
     const refreshInterval = setInterval(() => {
-      keycloak.updateToken(300).catch(() => {
-        keycloak.logout();
+      tokenValido(300).catch(() => {
+        logout();
       });
     }, TOKEN_REFRESH_MS);
 
@@ -37,8 +37,8 @@ export default function TelaChamadas({ agenciaId, painelNumero, onDesativar, use
   }, []);
 
   async function conectarSSE() {
-    await keycloak.updateToken(30);
-    const url = `${API_URL}/api/painel/sse/${agenciaId}/${painelNumero}?access_token=${keycloak.token}`;
+    const token = await tokenValido(30);
+    const url = `${API_URL}/api/painel/sse/${agenciaId}/${painelNumero}?access_token=${token}`;
     const es = new EventSource(url);
     eventSourceRef.current = es;
 

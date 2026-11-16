@@ -55,7 +55,7 @@ Enquanto o painel está aberto, um timer renova o token a cada 10 min (`keycloak
 
 ## Autenticação
 
-`keycloak-js` inicializado com `onLoad: "login-required"` (realm `fila-atendimento`, clientId `fila-painel`). A URL do Keycloak vem de `VITE_KEYCLOAK_URL` (padrão `http://localhost:8080`). A app só renderiza após autenticação.
+Login OIDC genérico (Authorization Code + PKCE S256) com `oidc-client-ts` + `react-oidc-context`, sem dependência de Keycloak. O `AuthProvider` fica em `src/index.jsx` e redireciona ao IdP se não houver sessão; a app só renderiza após autenticação. A configuração está em `src/services/oidc.js` (issuer e client_id; o resto vem do discovery). Os papéis e o claim `agencia` são lidos do **access token**. A renovação usa refresh token (`automaticSilentRenew`).
 
 ---
 
@@ -63,7 +63,13 @@ Enquanto o painel está aberto, um timer renova o token a cada 10 min (`keycloak
 
 | Variável | Padrão | Descrição |
 |----------|--------|-----------|
-| `VITE_KEYCLOAK_URL` | `http://localhost:8080` | URL base do Keycloak. |
+| `VITE_OIDC_ISSUER_URL` | (derivado, ver abaixo) | Issuer do IdP OIDC. |
+| `VITE_OIDC_CLIENT_ID` | `fila-painel` | client_id público. O login usa PKCE S256. |
+| `VITE_OIDC_SCOPE` | `openid` | Scopes solicitados ao IdP. |
+| `VITE_OIDC_ROLES_CLAIM` | `realm_access.roles` | Caminho (com pontos) do claim de papéis no access token. |
+| `VITE_KEYCLOAK_URL` | `http://localhost:8080` | Legado: se `VITE_OIDC_ISSUER_URL` estiver vazio, o issuer vira `{URL}/realms/{REALM}`. |
+| `VITE_KEYCLOAK_REALM` | `fila-atendimento` | Legado, usado só na composição do issuer acima. |
+| `VITE_KEYCLOAK_CLIENT_ID` | `fila-painel` | Legado: fallback de `VITE_OIDC_CLIENT_ID`. |
 | `VITE_API_PAINEL_URL` | `""` (mesma origem) | Base da `api-painel` para a conexão SSE. |
 
 ---

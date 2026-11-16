@@ -1,14 +1,14 @@
-import keycloak from "./keycloak";
+import { tokenValido } from "./oidc";
 
 const API_URL = import.meta.env.VITE_API_URL || "";
 
 async function request(method, path, body) {
-  await keycloak.updateToken(30);
+  const token = await tokenValido(30);
   const res = await fetch(`${API_URL}${path}`, {
     method,
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${keycloak.token}`,
+      Authorization: `Bearer ${token}`,
     },
     body: body ? JSON.stringify(body) : undefined,
   });

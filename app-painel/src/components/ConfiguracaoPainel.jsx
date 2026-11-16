@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import keycloak from "../services/keycloak";
+import { tokenParsed, logout } from "../services/oidc";
 
 export default function ConfiguracaoPainel({ onAtivar, username }) {
-  const agenciaDoUsuario = keycloak.tokenParsed?.agencia || "";
+  const agenciaDoUsuario = tokenParsed().agencia || "";
   const storageKey = `painel_config_${username}`;
   const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
   const [agenciaId, setAgenciaId] = useState(saved?.agenciaId || agenciaDoUsuario);
@@ -17,7 +17,7 @@ export default function ConfiguracaoPainel({ onAtivar, username }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 80 }}>
-      <p>Logado como: <strong>{username}</strong> | <button onClick={() => keycloak.logout()}>Sair</button></p>
+      <p>Logado como: <strong>{username}</strong> | <button onClick={() => logout()}>Sair</button></p>
       <h2>Ativação do Painel</h2>
       <form onSubmit={ativar} style={{ display: "flex", flexDirection: "column", gap: 12, width: 300 }}>
         <label>

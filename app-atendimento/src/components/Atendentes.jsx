@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { api } from "../services/api";
-import keycloak from "../services/keycloak";
+import { tokenParsed } from "../services/oidc";
 
 function getStorageKey() {
-  return `app_agencia_${keycloak.tokenParsed?.preferred_username}`;
+  return `app_agencia_${tokenParsed().preferred_username}`;
 }
 
 function getAgenciaDoToken() {
-  const ag = keycloak.tokenParsed?.agencia;
+  const ag = tokenParsed().agencia;
   if (Array.isArray(ag)) return ag[0] || "";
   return ag || "";
 }

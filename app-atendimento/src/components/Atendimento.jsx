@@ -1,26 +1,26 @@
 import React, { useState, useEffect, useRef } from "react";
 import useSWR from "swr";
 import { api } from "../services/api";
-import keycloak from "../services/keycloak";
+import { tokenParsed } from "../services/oidc";
 
 function getAgenciaKey() {
-  return `app_agencia_${keycloak.tokenParsed?.preferred_username}`;
+  return `app_agencia_${tokenParsed().preferred_username}`;
 }
 
 function getEstacaoKey() {
-  return `atend_estacao_${keycloak.tokenParsed?.preferred_username}`;
+  return `atend_estacao_${tokenParsed().preferred_username}`;
 }
 
 function getEstacaoTipoKey() {
-  return `atend_estacao_tipo_${keycloak.tokenParsed?.preferred_username}`;
+  return `atend_estacao_tipo_${tokenParsed().preferred_username}`;
 }
 
 function getEstacaoNumeroKey() {
-  return `atend_estacao_numero_${keycloak.tokenParsed?.preferred_username}`;
+  return `atend_estacao_numero_${tokenParsed().preferred_username}`;
 }
 
 function getAgenciaDoToken() {
-  const ag = keycloak.tokenParsed?.agencia;
+  const ag = tokenParsed().agencia;
   if (Array.isArray(ag)) return ag[0] || "";
   return ag || "";
 }

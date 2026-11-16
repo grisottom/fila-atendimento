@@ -1,0 +1,70 @@
+{{- $cls := .Values.exposure.className }}
+{{- $h := .Values.exposure.hosts }}
+# Painel: / -> app-painel, /api -> api-painel
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fila-painel
+  labels:
+    {{- include "fila.labels" (dict "root" . "name" "fila-painel") | nindent 4 }}
+spec:
+  ingressClassName: {{ $cls }}
+  rules:
+    - host: {{ $h.painel }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: fila-api-painel, port: { number: {{ .Values.apiPainel.port }} } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: fila-app-painel, port: { number: 80 } }
+  tls:
+    - hosts: [{{ $h.painel }}]
+---
+# Atendimento: / -> app-atendimento, /api -> api-atendimento
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fila-atendimento
+  labels:
+    {{- include "fila.labels" (dict "root" . "name" "fila-atendimento") | nindent 4 }}
+spec:
+  ingressClassName: {{ $cls }}
+  rules:
+    - host: {{ $h.atendimento }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: fila-api-atendimento, port: { number: {{ .Values.apiAtendimento.port }} } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: fila-app-atendimento, port: { number: 80 } }
+  tls:
+    - hosts: [{{ $h.atendimento }}]
+---
+# Console web do Artemis (8161). O console escuta só no IP do pod, então o backend é o Service
+# headless criado pelo operador (port-forward não funciona). Login: artemis.username/password.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fila-artemis
+  labels:
+    {{- include "fila.labels" (dict "root" . "name" "fila-artemis") | nindent 4 }}
+spec:
+  ingressClassName: {{ $cls }}
+  rules:
+    - host: {{ $h.artemis }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: fila-artemis-hdls-svc, port: { number: 8161 } }
+  tls:
+    - hosts: [{{ $h.artemis }}]

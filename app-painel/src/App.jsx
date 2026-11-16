@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import keycloak from "./services/keycloak";
+import { tokenParsed, hasRole, logout } from "./services/oidc";
 import ConfiguracaoPainel from "./components/ConfiguracaoPainel";
 import TelaChamadas from "./components/TelaChamadas";
 
@@ -8,16 +8,16 @@ function getStorageKey(username) {
 }
 
 export default function App() {
-  const username = keycloak.tokenParsed?.preferred_username;
+  const username = tokenParsed().preferred_username;
   const saved = JSON.parse(localStorage.getItem(getStorageKey(username)) || "null");
   const [config, setConfig] = useState(saved);
 
-  if (!keycloak.hasRealmRole("admin")) {
+  if (!hasRole("admin")) {
     return (
       <div style={{ padding: 40, textAlign: "center" }}>
         <h2>Acesso negado</h2>
         <p>Somente usuários com papel 'admin' podem ativar o Painel.</p>
-        <button onClick={() => keycloak.logout()}>Sair</button>
+        <button onClick={() => logout()}>Sair</button>
       </div>
     );
   }
