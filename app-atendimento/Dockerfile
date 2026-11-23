@@ -25,6 +25,12 @@ ENV VITE_OIDC_SCOPE=${VITE_OIDC_SCOPE}
 # Caminho do claim de papéis no access token (vazio → realm_access.roles).
 ARG VITE_OIDC_ROLES_CLAIM=""
 ENV VITE_OIDC_ROLES_CLAIM=${VITE_OIDC_ROLES_CLAIM}
+# Prefixo público do app (ex.: /app-atendimento/) e base da API (ex.: /api-atendimento).
+# Vazio → raiz / mesma origem. Valores embutidos no build.
+ARG VITE_BASE_PATH=""
+ENV VITE_BASE_PATH=${VITE_BASE_PATH}
+ARG VITE_API_URL=""
+ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run build
 
 FROM docker.io/library/nginx:alpine

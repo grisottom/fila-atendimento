@@ -23,8 +23,8 @@ const rolesClaim = env.VITE_OIDC_ROLES_CLAIM || "realm_access.roles";
 export const userManager = new UserManager({
   authority: issuer,
   client_id: clientId,
-  redirect_uri: `${window.location.origin}/`,
-  post_logout_redirect_uri: `${window.location.origin}/`,
+  redirect_uri: `${window.location.origin}${import.meta.env.BASE_URL}`,
+  post_logout_redirect_uri: `${window.location.origin}${import.meta.env.BASE_URL}`,
   response_type: "code", // PKCE S256 é aplicado pela biblioteca
   // Só "openid": o realm não atribui o scope "profile" aos clients (o Keycloak recusa
   // scopes não atribuídos com "Invalid scopes"). Claims vêm do access token.

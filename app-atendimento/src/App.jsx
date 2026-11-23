@@ -10,7 +10,7 @@ export default function App() {
   const isAdmin = hasRole("admin");
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
       <nav style={{ padding: 12, borderBottom: "1px solid #ccc", display: "flex", gap: 16 }}>
         <strong>Atendimento</strong>
         {isAdmin && <NavLink to="/configuracao">Configuração</NavLink>}

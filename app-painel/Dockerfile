@@ -28,6 +28,12 @@ ARG VITE_OIDC_ROLES_CLAIM=""
 ENV VITE_OIDC_ROLES_CLAIM=${VITE_OIDC_ROLES_CLAIM}
 ARG VITE_TOKEN_REFRESH_MS=""
 ENV VITE_TOKEN_REFRESH_MS=${VITE_TOKEN_REFRESH_MS}
+# Prefixo público do app (ex.: /app-painel/) e base da API (ex.: /api-painel).
+# Vazio → raiz / mesma origem. Valores embutidos no build.
+ARG VITE_BASE_PATH=""
+ENV VITE_BASE_PATH=${VITE_BASE_PATH}
+ARG VITE_API_PAINEL_URL=""
+ENV VITE_API_PAINEL_URL=${VITE_API_PAINEL_URL}
 RUN npm run build
 
 FROM docker.io/library/nginx:alpine
