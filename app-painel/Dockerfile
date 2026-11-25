@@ -2,7 +2,7 @@ FROM docker.io/library/node:20-alpine AS build
 WORKDIR /app
 COPY package.json ./
 RUN npm install
-COPY index.html ./
+COPY index.html vite.config.js ./
 COPY src ./src
 # Build-arg opcional para experimentos de renovação de token (default: vazio →
 # o front cai no default de 10 min). O Vite lê variáveis VITE_* do ambiente de build.

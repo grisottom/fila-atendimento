@@ -9,7 +9,7 @@ kind: ActiveMQArtemis
 metadata:
   name: fila-artemis
   labels:
-    {{- include "fila.labels" (dict "root" . "name" "fila-artemis") | nindent 4 }}
+    {{- include "sat.labels" (dict "root" . "name" "fila-artemis") | nindent 4 }}
 spec:
   adminUser: {{ .Values.artemis.username | quote }}
   adminPassword: {{ .Values.artemis.password | quote }}
@@ -45,7 +45,7 @@ kind: ConfigMap
 metadata:
   name: fila-artemis-jolokia
   labels:
-    {{- include "fila.labels" (dict "root" . "name" "fila-artemis") | nindent 4 }}
+    {{- include "sat.labels" (dict "root" . "name" "fila-artemis") | nindent 4 }}
 data:
   jolokia-access.xml: |
     <?xml version="1.0" encoding="utf-8"?>
@@ -64,7 +64,7 @@ kind: Service
 metadata:
   name: fila-artemis
   labels:
-    {{- include "fila.labels" (dict "root" . "name" "fila-artemis") | nindent 4 }}
+    {{- include "sat.labels" (dict "root" . "name" "fila-artemis") | nindent 4 }}
 spec:
   selector:
     ActiveMQArtemis: fila-artemis

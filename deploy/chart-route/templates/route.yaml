@@ -12,7 +12,7 @@ kind: Route
 metadata:
   name: {{ $r.name }}
   labels:
-    {{- include "fila.labels" (dict "root" $ "name" $r.name) | nindent 4 }}
+    {{- include "sat.labels" (dict "root" $ "name" $r.name) | nindent 4 }}
   {{- if $r.rewrite }}
   annotations:
     haproxy.router.openshift.io/rewrite-target: {{ $r.rewrite | quote }}

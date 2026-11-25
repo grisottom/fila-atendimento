@@ -2,7 +2,7 @@ FROM docker.io/library/node:20-alpine AS build
 WORKDIR /app
 COPY package.json ./
 RUN npm install
-COPY index.html ./
+COPY index.html vite.config.js ./
 COPY src ./src
 # Build-arg opcional com a URL pública do Keycloak (default vazio → o front cai em
 # http://localhost:8080). O Vite embute variáveis VITE_* no momento do build.

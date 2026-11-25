@@ -1,9 +1,9 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: fila-postgres-init
+  name: sat-postgres-init
   labels:
-    {{- include "fila.labels" (dict "root" . "name" "fila-postgres") | nindent 4 }}
+    {{- include "sat.labels" (dict "root" . "name" "sat-postgres") | nindent 4 }}
 data:
   init.sql: |
     {{- .Files.Get "files/init.sql" | nindent 4 }}
@@ -11,12 +11,12 @@ data:
 apiVersion: v1
 kind: Service
 metadata:
-  name: fila-postgres
+  name: sat-postgres
   labels:
-    {{- include "fila.labels" (dict "root" . "name" "fila-postgres") | nindent 4 }}
+    {{- include "sat.labels" (dict "root" . "name" "sat-postgres") | nindent 4 }}
 spec:
   selector:
-    app.kubernetes.io/name: fila-postgres
+    app.kubernetes.io/name: sat-postgres
   ports:
     - name: postgres
       port: 5432
@@ -25,19 +25,19 @@ spec:
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: fila-postgres
+  name: sat-postgres
   labels:
-    {{- include "fila.labels" (dict "root" . "name" "fila-postgres") | nindent 4 }}
+    {{- include "sat.labels" (dict "root" . "name" "sat-postgres") | nindent 4 }}
 spec:
-  serviceName: fila-postgres
+  serviceName: sat-postgres
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: fila-postgres
+      app.kubernetes.io/name: sat-postgres
   template:
     metadata:
       labels:
-        {{- include "fila.labels" (dict "root" . "name" "fila-postgres") | nindent 8 }}
+        {{- include "sat.labels" (dict "root" . "name" "sat-postgres") | nindent 8 }}
     spec:
       containers:
         - name: postgres
@@ -45,7 +45,7 @@ spec:
           args: ["postgres", "-c", "max_connections=500"]
           envFrom:
             - secretRef:
-                name: fila-credentials
+                name: sat-credentials
           env:
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
@@ -67,7 +67,7 @@ spec:
       volumes:
         - name: init
           configMap:
-            name: fila-postgres-init
+            name: sat-postgres-init
   volumeClaimTemplates:
     - metadata:
         name: data
