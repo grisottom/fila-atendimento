@@ -7,6 +7,7 @@ dist/
 *.js
 # Código-fonte dos frontends (o *.js acima é para artefatos gerados)
 !app-*/src/**/*.js
+!app-*/public/**/*.js
 
 # Arquivos gerados para teste de carga
 infra/keycloak/realm-export-teste.json

@@ -156,7 +156,7 @@ services:
       - "traefik.http.routers.app-painel.entrypoints=painel"
       - "traefik.http.routers.app-painel.rule=PathPrefix(`/`)"
       - "traefik.http.routers.app-painel.priority=10"
-      - "traefik.http.services.app-painel.loadbalancer.server.port=80"
+      - "traefik.http.services.app-painel.loadbalancer.server.port=8080"
     networks:
       - fila-net
 
@@ -171,7 +171,7 @@ services:
       - "traefik.http.routers.app-atendimento.entrypoints=atendimento"
       - "traefik.http.routers.app-atendimento.rule=PathPrefix(`/`)"
       - "traefik.http.routers.app-atendimento.priority=10"
-      - "traefik.http.services.app-atendimento.loadbalancer.server.port=80"
+      - "traefik.http.services.app-atendimento.loadbalancer.server.port=8080"
     networks:
       - fila-net
 

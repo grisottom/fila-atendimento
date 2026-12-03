@@ -3,7 +3,8 @@ import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 // Configuração genérica de IdP OIDC (Authorization Code + PKCE S256). O discovery
 // ({issuer}/.well-known/openid-configuration) fornece os demais endpoints.
 //
-// Variáveis de build:
+// Variáveis de build (podem ser sobrescritas em runtime por window.__APP_CONFIG__, que o
+// docker-entrypoint.d/40-app-config.sh gera em config/config.js a partir de OIDC_*):
 //   VITE_OIDC_ISSUER_URL   issuer do IdP (ex.: https://sso.exemplo.com/realms/meu-realm)
 //   VITE_OIDC_CLIENT_ID    client_id público do app
 //   VITE_OIDC_SCOPE        scopes solicitados (default: openid, o mesmo que o keycloak-js enviava)
@@ -11,7 +12,7 @@ import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 //
 // Compatibilidade: se VITE_OIDC_ISSUER_URL não vier, o issuer é montado a partir de
 // VITE_KEYCLOAK_URL + VITE_KEYCLOAK_REALM (e VITE_KEYCLOAK_CLIENT_ID para o client_id).
-const env = import.meta.env;
+const env = { ...import.meta.env, ...(window.__APP_CONFIG__ || {}) };
 
 const keycloakUrl = (env.VITE_KEYCLOAK_URL || "http://localhost:8080").replace(/\/+$/, "");
 const keycloakRealm = env.VITE_KEYCLOAK_REALM || "fila-atendimento";

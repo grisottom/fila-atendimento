@@ -1,9 +1,11 @@
-FROM docker.io/library/node:20-alpine AS build
+# Imagens base do registry corporativo (node:20-alpine não existe lá; 22 é a usada no ap1232)
+FROM registry-ctn.prevnet/library/node:22-alpine AS build
 WORKDIR /app
 COPY package.json ./
 RUN npm install
 COPY index.html vite.config.js ./
 COPY src ./src
+COPY public ./public
 # Build-arg opcional para experimentos de renovação de token (default: vazio →
 # o front cai no default de 10 min). O Vite lê variáveis VITE_* do ambiente de build.
 # VITE_KEYCLOAK_URL: URL pública do Keycloak (default vazio → http://localhost:8080).
@@ -36,7 +38,12 @@ ARG VITE_API_PAINEL_URL=""
 ENV VITE_API_PAINEL_URL=${VITE_API_PAINEL_URL}
 RUN npm run build
 
-FROM docker.io/library/nginx:alpine
+# nginx 1.31 (Alpine) do registry corporativo. Escuta na 8080 (porta não privilegiada): funciona sem root,
+# inclusive com o UID aleatório do OpenShift.
+FROM registry-ctn.prevnet/library/nginx:1.31-alpine
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-EXPOSE 80
+# Gera config/config.js (IdP) a partir de OIDC_* no start do container.
+COPY docker-entrypoint.d/40-app-config.sh /docker-entrypoint.d/40-app-config.sh
+RUN chmod 755 /docker-entrypoint.d/40-app-config.sh
+EXPOSE 8080
