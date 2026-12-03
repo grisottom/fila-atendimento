@@ -298,7 +298,7 @@ Plataforma (`k3d-cluster-istio-rancher`):
   e um `GET` no issuer a partir de um pod.
 - [x] ConfigMap `idp-ca-bundle` com a CA no namespace da aplicação.
 
-Chart (`deploy/chart`):
+Chart (hoje em `fila-atendimento-AMQ-Operator/chart`, no projeto k3d-cluster-istio-rancher):
 - [x] Remover o Keycloak: `templates/keycloak.yaml`, realm e temas em `files/`, Ingress
   e chaves de admin no Secret.
 - [x] Bloco `oidc` no `values.yaml`: `issuerUri`, `jwkSetUri` (públicos) e nome do
