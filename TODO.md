@@ -414,6 +414,22 @@ Gestor (Keycloak, admin)        api-atendimento              api-painel         
   `agencia` **e** `painel` do token batam com `{agenciaId}/{painelId}` da URL (hoje só a
   agência é conferida).
 
+**Guarda das chaves (decisão): fora do banco.**
+- A chave privada **não** fica em coluna do banco: quem lê o banco (backups, dumps,
+  réplicas, SQL injection, DBAs) passaria a poder forjar tokens de qualquer painel, e o
+  `exp` longo agrava isso.
+- Par de chaves em **Secret do Kubernetes** montado só na `api-atendimento`; a
+  `api-painel` recebe **apenas a chave pública** (ConfigMap ou Secret). O `kid` vai no
+  cabeçalho do JWT.
+- Rotação: gerar novo par com novo `kid`; manter as chaves públicas antigas na
+  `api-painel` até os tokens emitidos por elas expirarem.
+- O banco guarda só os registros dos tokens (`jti`, agência, painel, status, datas).
+- Evolução, se o cliente exigir: Vault/Sealed Secrets/External Secrets (mesma ideia, com
+  auditoria) ou KMS/HSM (a chave nunca sai do serviço; mais custo e complexidade).
+- Se a aplicação precisar gerenciar várias chaves no banco, cifrar a privada com uma
+  chave mestra **fora** do banco (cifragem em envelope), guardar a pública em claro,
+  usar usuário de banco dedicado para a tabela e nunca logar o conteúdo.
+
 **Revogação (ponto fraco do JWT longo):**
 1. Denylist de `jti` na `api-painel`, alimentada por evento no Artemis (`painel-revogado`)
    publicado pela `api-atendimento`; ao subir, a `api-painel` pede a lista atual (mesmo
@@ -434,7 +450,7 @@ Gestor (Keycloak, admin)        api-atendimento              api-painel         
   dias para o `exp` (a `api-painel` não emite tokens).
 
 **Passos previstos:**
-- [ ] `api-atendimento`: par de chaves, entidade/tabela de credenciais de painel, endpoints
+- [ ] `api-atendimento`: par de chaves (via Secret, não no banco), entidade/tabela de credenciais de painel, endpoints
   de gerar, revogar e renovar (papel `admin`), evento `painel-revogado` no Artemis.
 - [ ] `api-painel`: segundo emissor no `SecurityConfig`, checagem de `painel` no
   controller, denylist de `jti` (carga inicial + evento), endpoint de ticket para o SSE.
