@@ -357,3 +357,92 @@ específico de Keycloak no código nem nas variáveis.
 > Possível passo intermediário, mais barato: só renomear as variáveis e derivar `url`/`realm` do
 > issuer no código, mantendo `keycloak-js`. Deixa a configuração genérica, mas a implementação
 > continua presa ao Keycloak.
+
+---
+
+## Painéis sem login interativo (credencial própria do painel / pareamento)
+
+**Problema:** cada painel (TV com `app-painel`) exige login OIDC de um usuário `admin`.
+Quando o token/sessão vence ou a energia cai, o gestor precisa ligar teclado e mouse na
+máquina para digitar a senha, e uma agência pode ter vários painéis. Hoje a sessão fica
+no `sessionStorage` (padrão do `oidc-client-ts`, perdida ao fechar o navegador) e o
+refresh token morre pelo SSO Session Idle/Max do Keycloak. Disparar o navegador
+remotamente não basta: ele ainda cairia na tela de login.
+
+**Alternativas avaliadas (da mais barata à mais robusta):**
+1. **Sessão que sobrevive:** aumentar SSO Session Idle/Max do client `fila-painel` (override
+   por client), pedir scope `offline_access` e trocar o `userStore` do `oidc.js` para
+   `WebStorageStateStore` com `localStorage`. Baixo esforço; após parada longa ainda exige login.
+2. **Device Authorization Grant (RFC 8628):** o painel mostra código/QR e o gestor aprova
+   do computador dele. Suportado pelo Keycloak; exige client com device grant e tela de
+   "aguardando aprovação" no `app-painel`.
+3. **Credencial própria do painel (esta seção):** token restrito a um painel, gerado pelo
+   gestor. Também corrige o fato de a TV pública rodar com token `admin` (exposto no
+   navegador e no query param `access_token` do SSE).
+
+**Infra complementar (independe da opção, sem código na aplicação):**
+- BIOS: "Restore on AC Power Loss = Power On".
+- SO: login automático + navegador em quiosque no início da sessão
+  (`chromium --kiosk --app=URL`, via autostart ou serviço systemd de usuário).
+- Acesso remoto para reiniciar/reabrir: SSH/Ansible (`systemctl --user restart ...`) ou
+  MeshCentral/RustDesk/RMM. Máquina desligada: Wake-on-LAN ou tomada inteligente.
+  Preferir agente na agência com conexão de **saída** a um servidor central, sem abrir portas.
+
+**Desenho da opção 3:**
+
+```
+Gestor (Keycloak, admin)        api-atendimento              api-painel            Painel (TV)
+   │ POST /paineis/pareamento ──►│ valida admin + agência       │                      │
+   │  {agenciaId, painelId}      │ gera credencial do painel    │                      │
+   │◄─ código/token (mostrado 1x)│ grava registro (jti, status) │                      │
+   │ (instalação: token no kiosk, ou código digitado uma única vez) ───────────────────►│
+   │                                                            │◄─ SSE + device token ─│
+   │                                                            │ valida assinatura,    │
+   │                                                            │ agência/painel, jti   │
+```
+
+- **Quem gera: `api-atendimento`.** Tem banco (a `api-painel` é sem persistência), conhece
+  agências e painéis e protege o endpoint com o papel `admin` do Keycloak. Grava um
+  registro por painel (`jti`, `agenciaId`, `painelId`, criado por, data, status
+  ativo/revogado). O token é um JWT assinado com chave privada que só ela possui.
+  Claims: `agencia`, `painel`, `scope=painel:read`, `jti`, `exp` longo (6 a 12 meses) e
+  `iss` diferente do Keycloak.
+- **Quem valida: `api-painel`**, só com a chave pública (sem chamada externa por
+  conexão, mantém o desenho sem estado). O `SecurityConfig` passa a aceitar dois
+  emissores (Keycloak e emissor de painel), escolhidos pelo `iss`
+  (`JwtIssuerAuthenticationManagerResolver` ou dois `JwtDecoder`). O controller exige que
+  `agencia` **e** `painel` do token batam com `{agenciaId}/{painelId}` da URL (hoje só a
+  agência é conferida).
+
+**Revogação (ponto fraco do JWT longo):**
+1. Denylist de `jti` na `api-painel`, alimentada por evento no Artemis (`painel-revogado`)
+   publicado pela `api-atendimento`; ao subir, a `api-painel` pede a lista atual (mesmo
+   padrão do `replay-request`). Lista pequena, em memória.
+2. Troca da chave de assinatura (`kid`) revoga todos de uma vez em caso de vazamento.
+3. Alternativa: token opaco validado por consulta à `api-atendimento` a cada conexão
+   (revogação imediata, mas cria dependência síncrona entre as APIs).
+
+**Pontos de atenção:**
+- **Primeiro pareamento:** alguém leva o token ao painel uma vez, seja na URL do
+  quiosque, seja por código curto de uso único (válido 10 a 15 min) trocado pelo token
+  definitivo. Depois fica no `localStorage` e sobrevive a queda de energia.
+- **Token na URL do SSE:** `access_token` aparece em logs de proxy/Traefik, e pesa mais
+  com token longo. Mitigar trocando o device token por um **ticket de 30 a 60 s**
+  (`POST /api/painel/ticket`) usado para abrir o `EventSource`.
+- **Menor privilégio:** o token só lê o SSE daquele painel; vazamento não dá acesso `admin`.
+- **Rotação:** renovação automática pedida à `api-atendimento` quando faltar menos de 30
+  dias para o `exp` (a `api-painel` não emite tokens).
+
+**Passos previstos:**
+- [ ] `api-atendimento`: par de chaves, entidade/tabela de credenciais de painel, endpoints
+  de gerar, revogar e renovar (papel `admin`), evento `painel-revogado` no Artemis.
+- [ ] `api-painel`: segundo emissor no `SecurityConfig`, checagem de `painel` no
+  controller, denylist de `jti` (carga inicial + evento), endpoint de ticket para o SSE.
+- [ ] `app-painel`: fluxo de pareamento (código ou token), armazenamento no
+  `localStorage`, uso do ticket no `EventSource`, renovação automática.
+- [ ] `app-atendimento`: tela de gestão dos painéis (listar, gerar, revogar).
+- [ ] Documentar nos READMEs das duas APIs e do `app-painel` (autenticação).
+
+> Recomendação: se o objetivo imediato for só acabar com a digitação diária, as opções
+> 1 e 2 (mais a infra de quiosque/BIOS) resolvem com bem menos código. A opção 3 faz
+> sentido se também for necessário tirar o token `admin` das TVs públicas.
