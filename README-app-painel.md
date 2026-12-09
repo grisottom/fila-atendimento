@@ -85,7 +85,7 @@ npm start
 npm run build
 ```
 
-Via Docker (multi-stage: build com `node:20-alpine`, servido por `nginx:alpine` na porta 80, com fallback SPA `try_files ... /index.html`):
+Via Docker (multi-stage: build com `node:20-alpine`, servido por `nginx:1.31-alpine` (registry-ctn) na porta 8080, com fallback SPA `try_files ... /index.html`):
 
 ```bash
 docker build -t app-painel .

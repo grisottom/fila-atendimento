@@ -1,9 +1,11 @@
-FROM docker.io/library/node:20-alpine AS build
+# Imagens base do registry corporativo (node:20-alpine não existe lá; 22 é a usada no ap1232)
+FROM registry-ctn.prevnet/library/node:22-alpine AS build
 WORKDIR /app
 COPY package.json ./
 RUN npm install
-COPY index.html ./
+COPY index.html vite.config.js ./
 COPY src ./src
+COPY public ./public
 # Build-arg opcional com a URL pública do Keycloak (default vazio → o front cai em
 # http://localhost:8080). O Vite embute variáveis VITE_* no momento do build.
 ARG VITE_KEYCLOAK_URL=""
@@ -25,9 +27,20 @@ ENV VITE_OIDC_SCOPE=${VITE_OIDC_SCOPE}
 # Caminho do claim de papéis no access token (vazio → realm_access.roles).
 ARG VITE_OIDC_ROLES_CLAIM=""
 ENV VITE_OIDC_ROLES_CLAIM=${VITE_OIDC_ROLES_CLAIM}
+# Prefixo público do app (ex.: /app-atendimento/) e base da API (ex.: /api-atendimento).
+# Vazio → raiz / mesma origem. Valores embutidos no build.
+ARG VITE_BASE_PATH=""
+ENV VITE_BASE_PATH=${VITE_BASE_PATH}
+ARG VITE_API_URL=""
+ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run build
 
-FROM docker.io/library/nginx:alpine
+# nginx 1.31 (Alpine) do registry corporativo. Escuta na 8080 (porta não privilegiada): funciona sem root,
+# inclusive com o UID aleatório do OpenShift.
+FROM registry-ctn.prevnet/library/nginx:1.31-alpine
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-EXPOSE 80
+# Gera config/config.js (IdP) a partir de OIDC_* no start do container.
+COPY docker-entrypoint.d/40-app-config.sh /docker-entrypoint.d/40-app-config.sh
+RUN chmod 755 /docker-entrypoint.d/40-app-config.sh
+EXPOSE 8080
