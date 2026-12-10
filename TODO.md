@@ -55,14 +55,14 @@ idade, não que passa à frente de um 80+ que chegou antes.
   correto (não mais "9 fixo porque é agendado").
 
 **Passos previstos:**
-- [ ] `pessoa.data_nascimento` (entidade + `init.sql` + massa de teste).
-- [ ] Coluna de categoria em `fila_atendimento` (entidade + `init.sql`).
-- [ ] Classificador de prioridade (idade + seleção manual → categoria; maior vence).
-- [ ] `TriagemRequest` + UI de triagem (condições por lei + emergência).
-- [ ] `TriagemService`: integrar categoria à retenção e à publicação.
-- [ ] `publicarNaQueueAgencia` e `OutboxPublisher`: usar o nível calculado.
-- [ ] Documentar em `README-api-atendimento` (seção de prioridade/ordenação) e no
-  `requisitos.txt` se couber.
+- [x] `pessoa.data_nascimento` (entidade + `init.sql` + massa de teste).
+- [x] Coluna de categoria em `fila_atendimento` (entidade + `init.sql`).
+- [x] Classificador de prioridade (idade + seleção manual → categoria; maior vence).
+- [x] `TriagemRequest` + UI de triagem (condições por lei + emergência). A UI tem dois marcadores, "Prioridade por lei" (as condições aparecem só na dica) e "Emergência médica"; não há seleção por condição.
+- [x] `TriagemService`: integrar categoria à retenção e à publicação.
+- [x] `publicarNaQueueAgencia` e `OutboxPublisher`: usar o nível calculado.
+- [x] Documentar em `README-api-atendimento` (seção de prioridade/ordenação) e no
+  `requisitos.txt` se couber. (README feito; `requisitos.txt` não foi atualizado.)
 
 ---
 
@@ -82,14 +82,14 @@ chamados.
 
 **Pré-requisito (backend):** o `AtendimentoResponse` **não** carrega hoje a
 `categoriaPrioridade` — as duas listas usam esse DTO. Então é preciso:
-- [ ] Incluir `categoriaPrioridade` no `AtendimentoResponse` (campo + construtores de
+- [x] Incluir `categoriaPrioridade` no `AtendimentoResponse` (campo + construtores de
   conveniência, mantendo as chamadas existentes).
-- [ ] Preencher o campo em `TriagemService.listarAtendimentosDoDiaEsperando` e em
+- [x] Preencher o campo em `TriagemService.listarAtendimentosDoDiaEsperando` e em
   `AtendimentoService.listarFilaDisponivel` (hoje passam `toResponse(f, ...)` sem a
   categoria).
 
 **Front:**
-- [ ] Nova coluna "Prioridade" nas duas tabelas, com rótulo amigável
+- [x] Nova coluna "Prioridade" nas duas tabelas, com rótulo amigável
   (ex.: Emergência / Especial (80+) / Por lei / — ) e destaque visual para os
   prioritários (cor/ícone), análogo ao tratamento do status `AGENDADO_FUTURO`.
 - [ ] (Opcional) ordenar/realçar os prioritários no topo da lista visual, lembrando
@@ -176,7 +176,7 @@ por prioridade + FIFO). Mantém a fila JMS fazendo só o que faz bem. E a varred
 periódica que publica pendentes **já existe**: o `OutboxPublisher` (a cada 3–7s).
 
 **Passos previstos:**
-- [ ] Modelar o "retido de propósito" com um **status próprio `AGENDADO_FUTURO`**
+- [x] Modelar o "retido de propósito" com um **status próprio `AGENDADO_FUTURO`**
   (decidido), separado de `publicado_no_broker=false`. Hoje `publicado_no_broker=false`
   significa "falhou ao publicar, republicar o quanto antes"; o status próprio evita
   sobrecarregar essa flag e **não toca em nenhuma query existente** que filtra por
@@ -184,10 +184,10 @@ periódica que publica pendentes **já existe**: o `OutboxPublisher` (a cada 3�
   + `publicado_no_broker=false`, invisível para a varredura de falha de publicação
   (que busca `...AndStatus("AGUARDANDO")`). Verificar se há CHECK constraint em
   `status` no `infra/postgres/init.sql` — se houver, incluir `AGENDADO_FUTURO`.
-- [ ] `TriagemService.recepcionar`: para agendado, decidir entre publicar inline
+- [x] `TriagemService.recepcionar`: para agendado, decidir entre publicar inline
   (dentro da janela `2 × intervalo` / vencido) ou deixar retido (antecedência maior
   que a janela). Espontâneo segue publicando normal.
-- [ ] `OutboxPublisher`: avaliar os retidos (`AGENDADO_FUTURO`) **ordenados por
+- [x] `OutboxPublisher`: avaliar os retidos (`AGENDADO_FUTURO`) **ordenados por
   `horario_agendado` ASC** e publicar cada um que esteja elegível, na ordem — assim o
   lote liberado no mesmo ciclo entra na fila JMS na ordem de horário (a fila é FIFO
   entre mensagens de mesma prioridade). Elegível quando **(1)** entrou na janela
@@ -196,16 +196,20 @@ periódica que publica pendentes **já existe**: o `OutboxPublisher` (a cada 3�
   `AGUARDANDO` e marca `publicado_no_broker=true`. Preservar intacto o caminho atual
   de "falha de publicação" (`AGUARDANDO` + `publicado_no_broker=false`), que é uma
   varredura **separada** — não confundir com a dos retidos.
-- [ ] Parametrizar o **intervalo da agenda** em `atendimento.intervalo-agendamento-min`
+- [x] Parametrizar o **intervalo da agenda** em `atendimento.intervalo-agendamento-min`
   (default 15) e derivar a janela como `2 × intervalo` (default → 30 min). A janela
   não é configurada diretamente: deriva do intervalo, mantendo uma única fonte de verdade.
   O gatilho "agência parada" não tem parâmetro (é só a ausência de itens
   `CHAMANDO`/`EM_ATENDIMENTO` na agência).
-- [ ] Revisar impacto na listagem da triagem ("Aguardando atendimento") e no que o
+- [x] Revisar impacto na listagem da triagem ("Aguardando atendimento") e no que o
   atendente/painel enxergam para itens retidos (mostrar como "aguardando horário"?).
-- [ ] Revisar interação com idempotência/DLQ já documentadas (um item retido não tem
+  Verificado: a triagem lista o retido como "Aguardando horário"; a fila do atendente
+  (`findFilaDisponivel`) só lista `AGUARDANDO`, então o retido não aparece para o atendente
+  nem no painel (nenhum evento é publicado).
+- [x] Revisar interação com idempotência/DLQ já documentadas (um item retido não tem
   mensagem no broker; o consumo e o reprocessamento continuam valendo só após a
   publicação).
+  Verificado e documentado no README (seção "Itens retidos pela pré-triagem").
 
 > Decisões de projeto que embasam esta escolha (prioridade JMS 0–9, precedência sobre
 > FIFO, por que não usar lock no banco nem reordenar/rejeitar na fila) estão
@@ -316,7 +320,7 @@ Migração (sem deixar o login quebrado no meio):
   para o SSO). 3) Rodar o `02` (chart sem Keycloak); o ArgoCD remove o Keycloak antigo.
 
 Validação:
-- [ ] Login nos dois apps (no navegador; a API, o PKCE e o SSE foram validados via curl), triagem, "chamar próximo" e evento no painel (SSE).
+- [x] Login nos dois apps (no navegador; a API, o PKCE e o SSE foram validados via curl), triagem, "chamar próximo" e evento no painel (SSE).
 - [x] Confirmar que nenhum pod da aplicação fala com o Keycloak por Service interno.
 - [x] Atualizar o README do exemplo (URLs, Keycloak externo) e os READMEs do projeto.
 
@@ -349,10 +353,14 @@ específico de Keycloak no código nem nas variáveis.
 - [x] Variáveis de build: `VITE_OIDC_ISSUER_URL` e `VITE_OIDC_CLIENT_ID` (o realm deixa de existir
   como conceito separado). Manter `VITE_KEYCLOAK_*` como fallback por um tempo ou atualizar tudo
   junto (Dockerfiles, `docker-compose`, READMEs dos apps).
-- [ ] Renomear `KEYCLOAK_URL` em `lib.sh` e o param `keycloak-url` da pipeline (k3d-cluster-istio-rancher)
+- [x] Renomear `KEYCLOAK_URL` em `lib.sh` e o param `keycloak-url` da pipeline (k3d-cluster-istio-rancher)
   para `OIDC_ISSUER_URL` / `oidc-issuer-url`, derivando-os do `oidc.issuerUri` do chart para não
-  duplicar o valor.
+  duplicar o valor. Feito nos três exemplos (AMQ-Operator, chart-route e umbrella): o `lib.sh` lê o
+  issuer do `chart/values.yaml`; a pipeline passa `VITE_OIDC_ISSUER_URL`; o legado `VITE_KEYCLOAK_*`
+  saiu do `app-atendimento` (Dockerfile, `oidc.js`, README).
 - [ ] Validar com o Keycloak do laboratório e, se possível, com um segundo IdP OIDC.
+  Conferido no Keycloak do compose: o discovery responde com o mesmo `issuer` do `iss` do token, com PKCE
+  `S256` e `end_session_endpoint`. Falta o login no navegador (nos dois IdPs) e um segundo IdP OIDC.
 
 > Possível passo intermediário, mais barato: só renomear as variáveis e derivar `url`/`realm` do
 > issuer no código, mantendo `keycloak-js`. Deixa a configuração genérica, mas a implementação
@@ -362,7 +370,7 @@ específico de Keycloak no código nem nas variáveis.
 
 ## Painéis sem login interativo (credencial própria do painel / pareamento)
 
-**Problema:** cada painel (TV com `app-painel`) exige login OIDC de um usuário `admin`.
+**Problema:** cada painel (monitor com `app-painel`) exige login OIDC de um usuário `admin`.
 Quando o token/sessão vence ou a energia cai, o gestor precisa ligar teclado e mouse na
 máquina para digitar a senha, e uma agência pode ter vários painéis. Hoje a sessão fica
 no `sessionStorage` (padrão do `oidc-client-ts`, perdida ao fechar o navegador) e o
@@ -377,7 +385,7 @@ remotamente não basta: ele ainda cairia na tela de login.
    do computador dele. Suportado pelo Keycloak; exige client com device grant e tela de
    "aguardando aprovação" no `app-painel`.
 3. **Credencial própria do painel (esta seção):** token restrito a um painel, gerado pelo
-   gestor. Também corrige o fato de a TV pública rodar com token `admin` (exposto no
+   gestor. Também corrige o fato de o monitor público rodar com token `admin` (exposto no
    navegador e no query param `access_token` do SSE).
 
 **Infra complementar (independe da opção, sem código na aplicação):**
@@ -391,7 +399,7 @@ remotamente não basta: ele ainda cairia na tela de login.
 **Desenho da opção 3:**
 
 ```
-Gestor (Keycloak, admin)        api-atendimento              api-painel            Painel (TV)
+Gestor (Keycloak, admin)        api-atendimento              api-painel            Painel (monitor)
    │ POST /paineis/pareamento ──►│ valida admin + agência       │                      │
    │  {agenciaId, painelId}      │ gera credencial do painel    │                      │
    │◄─ código/token (mostrado 1x)│ grava registro (jti, status) │                      │
@@ -446,19 +454,111 @@ Gestor (Keycloak, admin)        api-atendimento              api-painel         
   com token longo. Mitigar trocando o device token por um **ticket de 30 a 60 s**
   (`POST /api/painel/ticket`) usado para abrir o `EventSource`.
 - **Menor privilégio:** o token só lê o SSE daquele painel; vazamento não dá acesso `admin`.
-- **Rotação:** renovação automática pedida à `api-atendimento` quando faltar menos de 30
-  dias para o `exp` (a `api-painel` não emite tokens).
+- **Rotação:** sem renovação automática (decisão). O admin gera uma nova credencial antes do `exp`;
+  o `app-painel` avisa na tela quando faltam menos de 30 dias.
+
+**Decisões tomadas (opção 3):**
+- **Sem tabela nova:** campos na tabela `painel` (`credencial_jti`, `credencial_status`,
+  `credencial_expira_em`, `credencial_criada_em`, `credencial_criada_por`). Uma credencial
+  por painel; renovar sobrescreve o `jti` e o antigo vai no evento `painel-revogado`.
+  Sem histórico de credenciais anteriores (aceito).
+- **Identificação do painel:** o claim `painel` do JWT é o `numero_painel` (é o `painelId`
+  do path do SSE e do Artemis), não o `id` da tabela.
+- **Só credencial de painel:** o login Keycloak sai do `app-painel` e da `api-painel`
+  (um único emissor, o de painel). O token `admin` deixa de circular nos monitores.
+- **Pareamento:** o admin, no `app-atendimento` aberto no computador do monitor (mesmo navegador
+  e perfil do quiosque), gera a credencial e abre o `app-painel` em popup com o token no
+  **fragmento** da URL (`#token=...`, não vai a logs). O `app-painel` grava no
+  `localStorage` (chave própria) e limpa o fragmento com `history.replaceState`.
+  Alternativa: colar o token à mão. Sem código curto de uso único.
+- **SSE com `Authorization`:** trocar o `EventSource` por leitura via `fetch`
+  (`@microsoft/fetch-event-source`), com o token no header. Elimina o `?access_token=` e
+  o endpoint de ticket. Testar atrás do Traefik/Istio (buffering).
+- **Validade:** 12 meses, sem renovação automática: o admin gera outra; o painel avisa com menos de 30 dias.
+- **Revogação:** evento `painel-revogado` (`jti` + `exp`) no Artemis; a `api-painel` mantém
+  denylist em memória e a recarrega na subida (pedido à `api-atendimento`, no padrão do
+  `replay-request`). Limite conhecido: se o Artemis estiver fora na revogação, só vale
+  na próxima carga da denylist.
 
 **Passos previstos:**
-- [ ] `api-atendimento`: par de chaves (via Secret, não no banco), entidade/tabela de credenciais de painel, endpoints
-  de gerar, revogar e renovar (papel `admin`), evento `painel-revogado` no Artemis.
-- [ ] `api-painel`: segundo emissor no `SecurityConfig`, checagem de `painel` no
-  controller, denylist de `jti` (carga inicial + evento), endpoint de ticket para o SSE.
-- [ ] `app-painel`: fluxo de pareamento (código ou token), armazenamento no
-  `localStorage`, uso do ticket no `EventSource`, renovação automática.
-- [ ] `app-atendimento`: tela de gestão dos painéis (listar, gerar, revogar).
-- [ ] Documentar nos READMEs das duas APIs e do `app-painel` (autenticação).
+
+Fase 1: `api-atendimento` (emissão)
+- [x] Colunas de credencial em `painel` (`init.sql` + entidade `Painel`). Bancos já criados precisam de `ALTER TABLE painel ADD COLUMN ...` (o `init.sql` só roda em banco novo; `ddl-auto: validate`).
+- [x] Par de chaves RSA (privada em arquivo PEM PKCS#8 de um Secret, `PAINEL_CREDENCIAL_PRIVATE_KEY_FILE`; `kid` no cabeçalho). Sem chave, gerar responde 409. Falta o Secret no chart (Fase 4).
+- [x] `PainelCredencialService`: emite o JWT (`iss` próprio, `agencia`, `painel`,
+  `scope=painel:read`, `jti`, `exp`, `kid`) e atualiza as colunas.
+- [x] Endpoints `admin` em `/api/admin/painel/{id}/credencial` (gerar, revogar, renovar,
+  consultar estado). O token só aparece na resposta de gerar/renovar.
+- [x] Evento `painel-credencial` + carga na subida (fila `painel-credenciais-request`). **Mudança de desenho:** em vez de denylist de `jti`, a `api-painel` guarda o `jti` VIGENTE por painel e só aceita token com esse `jti`. Evita que um token antigo (já substituído) volte a valer após reinício da `api-painel`, já que a coluna única sobrescreve o `jti` anterior.
+
+Fase 2: `api-painel` (validação)
+- [x] `SecurityConfig` com um único emissor (chave pública por configuração, `PAINEL_CREDENCIAL_PUBLIC_KEY_FILE`) e o
+  escopo `painel:read`; `?access_token=` removido (só header `Authorization`).
+- [x] `PainelController`: `agencia` **e** `painel` do token devem bater com o path.
+- [x] Mapa `agencia:painel -> jti` vigente (listener do tópico `painel-credencial` + pedido de carga na fila `painel-credenciais-request` na subida, com retry). Token só vale se o `jti` coincidir; até a carga chegar, rejeitar.
+
+Fase 3: `app-painel` (pareamento)
+- [x] Remover o login OIDC (`oidc.js`, `RequireAuth`, `ConfiguracaoPainel`, dependências `oidc-client-ts`/`react-oidc-context`, `config.js` e o script de entrypoint `OIDC_*`).
+- [x] Ler `#token=` na carga, gravar no `localStorage`, limpar o fragmento; tela para
+  colar o token à mão.
+- [x] SSE via `fetch` com `Authorization`; agência e painel vêm do token.
+- [x] Token revogado/vencido: o painel mostra aviso e continua tentando (nunca apaga a credencial sozinho, pois um 401 pode ser transitório na subida da `api-painel`); "Parear novamente" disponível. Aviso na tela com menos de 30 dias para o `exp`.
+
+Fase 4: `app-atendimento` e documentação
+- [x] `Configuracao.jsx`: status e vencimento por painel; "Gerar credencial", "Revogar" e
+  "Abrir painel neste computador" (popup com fragmento). URL pública do `app-painel`
+  como configuração de runtime (`config.js`).
+- [x] Chaves no chart **umbrella** (`fila-atendimento-umbrella-chart`): `01b-painel-credencial.sh` cria os Secrets (privada só na `api-atendimento`, pública na `api-painel`), `fileSecrets` + `PAINEL_CREDENCIAL_*_KEY_FILE` no `values.yaml`, `init.sql` do `sat-postgres` atualizado.
+- [ ] Mesmo para os charts `fila-atendimento-AMQ-Operator` e `fila-atendimento-chart-route` (cada um tem a sua cópia do `init.sql`) e `APP_PAINEL_URL` do `app-atendimento` neles.
+- [ ] Depois de validar o fluxo no cluster: remover da `api-painel` do chart umbrella o `sharedEnvOidc` e o truststore do IdP (não são mais usados).
+- [x] `Configuracao.jsx`: pedir confirmação (`window.confirm`) antes de **excluir um painel**. Hoje o link
+  "excluir" chama `DELETE /api/admin/painel/{id}` direto, sem aviso. A exclusão apaga as associações
+  painel↔serviço (cascade) e, se houver credencial ativa, derruba o monitor que a usa (a `api-painel`
+  é avisada e encerra o SSE). O alerta deve citar o número do painel e esses efeitos, e dizer que a
+  credencial só pode ser recuperada gerando outra para um painel novo.
+  Feito: o `confirm` cita o painel, os serviços desassociados e a credencial ativa.
+- [x] Documentar nos READMEs das duas APIs e dos dois apps (autenticação e pareamento).
+
+Fase 5: atalho no desktop do computador do monitor (abrir o painel)
+Alvo: **Windows + Firefox**. Arquivos em `app-atendimento/public/instalador/` (`instalar-painel.ps1` e `user.js`);
+instalação documentada no `README-app-painel.md`.
+- [x] Criar um **perfil do Firefox dedicado ao painel** (padrão `C:\Painel\perfil`) e usá-lo
+  tanto no pareamento quanto no atalho; o `localStorage` é por perfil, então perfis
+  diferentes não enxergam o token. Usa `-no-remote` para não colidir com outra instância
+  do Firefox da máquina.
+- [x] Atalho **"Painel"** (`.lnk`), destino:
+  `firefox.exe -no-remote -profile "<perfil>" -kiosk <URL do app-painel>`
+  (`-kiosk` abre em tela cheia sem barras; não usa janela privativa, senão o token não persiste).
+- [x] Atalho **"Parear painel"** (administração), mesmo perfil, **sem** `-kiosk`, apontando para
+  a Configuração do `app-atendimento`: o admin faz login ali, gera a credencial e clica "Abrir painel
+  neste computador", que grava o token no perfil dedicado. A credencial é por **origem**: a URL do
+  painel do atalho deve ter a mesma origem do `APP_PAINEL_URL`.
+- [x] Preferências do perfil (`user.js`): não limpar dados ao fechar, sem restauração/avisos de sessão
+  após queda de energia, sem atualização automática, sem gerenciador de senhas e confiando nas CAs do
+  Windows (`security.enterprise_roots.enabled`). O popup do pareamento não precisa de preferência: o
+  `window.open` sai de um clique do usuário, que o Firefox permite.
+- [x] Iniciar junto com o Windows: o script copia o atalho "Painel" para a pasta Inicializar
+  (`-SemInicializacao` desliga). O **login automático do Windows** não é scriptado (exige a senha do
+  usuário); o passo a passo está no README.
+- [x] Script PowerShell versionado no repositório que cria o perfil, grava o `user.js`, gera os
+  atalhos com a URL certa e os coloca no Desktop/Inicializar; documentado no README do `app-painel`.
+  Opções: `-DesativarSuspensao` (powercfg) e `-Remover`.
+- [x] **Botão "Baixar instalador do monitor"** na Configuração do `app-atendimento`: gera um único
+  `instalar-painel-monitor.cmd` com o `.ps1` e o `user.js` embutidos (base64) e as URLs do ambiente
+  (painel: `APP_PAINEL_URL`; atendimento: a própria tela). Os arquivos-base ficam em
+  `app-atendimento/public/instalador/` (a pasta `infra/painel-monitor-windows/` deixou de existir, para
+  haver uma só cópia: o build do frontend só enxerga a pasta do app). Não leva a credencial. Testado no
+  Windows: o `.cmd` extrai, instala (atalhos com os argumentos certos, `user.js` idêntico), apaga a pasta
+  temporária e funciona em caminho com espaços. Não testado: o clique no navegador e o aviso do Windows
+  (Mark of the Web) ao abrir um `.cmd` baixado.
+- [ ] Validar na máquina do monitor: fechar o Firefox, reiniciar o Windows e confirmar que o painel volta
+  com a credencial (no `localStorage` do perfil dedicado), sem pedir nada. Validar também o SSE via
+  `fetch` no Firefox (Fase 3). Já conferido: o script roda no Windows PowerShell 5.1 (atalhos com os
+  argumentos certos, remoção, erro sem `-UrlPainel`), e o Firefox 161 abre um perfil novo com
+  `-no-remote -profile` (`-kiosk` vale desde o Firefox 71). Não conferido: modo quiosque na tela, o
+  `user.js` aplicado (`about:config`), a reinicialização e o login automático.
+> O `?access_token=` foi eliminado (Fases 2 e 3): o token vai no header `Authorization`.
 
 > Recomendação: se o objetivo imediato for só acabar com a digitação diária, as opções
 > 1 e 2 (mais a infra de quiosque/BIOS) resolvem com bem menos código. A opção 3 faz
-> sentido se também for necessário tirar o token `admin` das TVs públicas.
+> sentido se também for necessário tirar o token `admin` dos monitores públicos.

@@ -22,10 +22,13 @@ public class PainelController {
     @GetMapping(value = "/sse/{agenciaId}/{painelId}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter conectar(@PathVariable String agenciaId, @PathVariable Integer painelId,
                                @AuthenticationPrincipal Jwt jwt) {
-        String agenciaDoUsuario = jwt.getClaimAsString("agencia");
-        if (agenciaDoUsuario == null || !agenciaDoUsuario.equals(agenciaId)) {
+        // Token de painel: agência E painel do token devem ser os da URL.
+        Object painelDoToken = jwt.getClaims().get("painel");
+        String agenciaDoToken = jwt.getClaimAsString("agencia");
+        if (agenciaDoToken == null || !agenciaDoToken.equals(agenciaId)
+                || !(painelDoToken instanceof Number n) || n.intValue() != painelId) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Usuário não pertence à agência " + agenciaId);
+                    "Credencial não pertence ao painel " + agenciaId + "/" + painelId);
         }
         return painelSseService.registrar(agenciaId, painelId);
     }

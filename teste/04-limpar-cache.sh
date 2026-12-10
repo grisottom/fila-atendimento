@@ -22,9 +22,9 @@ fi
 if [ -d "$LOG_DIR/tokens-painel" ]; then
   COUNT=$(find "$LOG_DIR/tokens-painel" -type f | wc -l)
   rm -rf "$LOG_DIR/tokens-painel"
-  echo "  Tokens painel removidos:      $COUNT arquivos"
+  echo "  Tokens painel (cache antigo): $COUNT arquivos removidos"
 else
-  echo "  Tokens painel: nenhum encontrado"
+  echo "  Tokens painel: nenhum (o 02 não usa mais cache; as credenciais são geradas a cada execução)"
 fi
 
 # Logs

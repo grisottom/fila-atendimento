@@ -16,13 +16,11 @@ spring:
   jms:
     pub-sub-domain: true
 
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          issuer-uri: http://localhost:8080/realms/fila-atendimento
-          jwk-set-uri: http://localhost:8080/realms/fila-atendimento/protocol/openid-connect/certs
-
+painel:
+  credencial:
+    # Chave PÚBLICA (PEM X.509) do par que a api-atendimento usa para assinar. Obrigatória.
+    public-key-file: ${PAINEL_CREDENCIAL_PUBLIC_KEY_FILE:}
+    issuer: ${PAINEL_CREDENCIAL_ISSUER:fila-painel-emissor}
 logging:
   level:
     root: WARN

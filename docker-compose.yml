@@ -89,12 +89,12 @@ services:
       SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
       SPRING_ARTEMIS_USER: artemis
       SPRING_ARTEMIS_PASSWORD: artemis123
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8080/realms/fila-atendimento
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/fila-atendimento/protocol/openid-connect/certs
+      # Chave pública que valida a credencial dos painéis (gerar com infra/painel-credencial/gerar-chave.sh).
+      PAINEL_CREDENCIAL_PUBLIC_KEY_FILE: /run/secrets/painel-credencial.pub
+    volumes:
+      - ./infra/painel-credencial/public.pem:/run/secrets/painel-credencial.pub:ro
     depends_on:
       artemis:
-        condition: service_healthy
-      keycloak:
         condition: service_healthy
     deploy:
       # replicas: 3
@@ -123,6 +123,11 @@ services:
       SPRING_ARTEMIS_PASSWORD: artemis123
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8080/realms/fila-atendimento
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/fila-atendimento/protocol/openid-connect/certs
+      # Chave privada que assina a credencial dos painéis (gerar com infra/painel-credencial/gerar-chave.sh).
+      # Todas as réplicas devem montar o MESMO arquivo.
+      PAINEL_CREDENCIAL_PRIVATE_KEY_FILE: /run/secrets/painel-credencial.pem
+    volumes:
+      - ./infra/painel-credencial/private.pem:/run/secrets/painel-credencial.pem:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -163,6 +168,9 @@ services:
   app-atendimento:
     build: ./app-atendimento
     container_name: fila-app-atendimento
+    environment:
+      # URL pública do app-painel (botão "Abrir painel neste computador" na Configuração)
+      APP_PAINEL_URL: http://localhost:3000
     depends_on:
       - api-atendimento
     labels:

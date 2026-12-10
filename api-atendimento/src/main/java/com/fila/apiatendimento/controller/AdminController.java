@@ -21,19 +21,22 @@ public class AdminController {
     private final ServicoRepository servicoRepository;
     private final AtendenteRepository atendenteRepository;
     private final PainelServicoRepository painelServicoRepository;
+    private final com.fila.apiatendimento.service.PainelCredencialService painelCredencialService;
 
     public AdminController(AgenciaRepository agenciaRepository,
                            PainelRepository painelRepository,
                            EstacaoRepository estacaoRepository,
                            ServicoRepository servicoRepository,
                            AtendenteRepository atendenteRepository,
-                           PainelServicoRepository painelServicoRepository) {
+                           PainelServicoRepository painelServicoRepository,
+                           com.fila.apiatendimento.service.PainelCredencialService painelCredencialService) {
         this.agenciaRepository = agenciaRepository;
         this.painelRepository = painelRepository;
         this.estacaoRepository = estacaoRepository;
         this.servicoRepository = servicoRepository;
         this.atendenteRepository = atendenteRepository;
         this.painelServicoRepository = painelServicoRepository;
+        this.painelCredencialService = painelCredencialService;
     }
 
     @PostMapping("/agencia")
@@ -65,6 +68,8 @@ public class AdminController {
 
     @DeleteMapping("/painel/{id}")
     public ResponseEntity<Void> excluirPainel(@PathVariable Integer id) {
+        // A credencial (JWT) continua válida até o exp mesmo sem a linha: avisa a api-painel.
+        painelRepository.findById(id).ifPresent(painelCredencialService::revogarAoExcluir);
         painelRepository.deleteById(id);
         return ResponseEntity.noContent().build();
     }

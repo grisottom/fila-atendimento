@@ -119,7 +119,8 @@ public class OutboxPublisher {
      *
      * Percorre os retidos ORDENADOS por horário agendado (ASC). Assim, o lote que se
      * torna elegível no mesmo ciclo entra na fila JMS na ordem de horário — a fila é
-     * FIFO entre mensagens de mesma prioridade (todos os agendados têm prioridade 9).
+     * FIFO entre mensagens de mesma prioridade (o nível JMS depende da categoria: agendados
+     * comuns = 6, por lei = 8, especial/emergência = 9; o horário só desempata dentro do mesmo nível).
      *
      * Um retido é elegível quando:
      *   (1) entrou na JANELA: now() >= horarioAgendado − (2 × intervalo); OU

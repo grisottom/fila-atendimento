@@ -44,6 +44,15 @@ atendimento:
   # (ninguém CHAMANDO/EM_ATENDIMENTO). Env: ATENDIMENTO_INTERVALO_AGENDAMENTO_MIN.
   intervalo-agendamento-min: 15
 
+# Credencial de dispositivo do painel (JWT assinado por esta API, validado pela api-painel).
+# A chave privada NUNCA fica no banco nem no repositório: arquivo PEM (PKCS#8, RSA) vindo de
+# um Secret montado só nesta API. Sem o arquivo, gerar credencial responde 409.
+painel:
+  credencial:
+    private-key-file: ${PAINEL_CREDENCIAL_PRIVATE_KEY_FILE:}
+    kid: ${PAINEL_CREDENCIAL_KID:painel-1}
+    issuer: ${PAINEL_CREDENCIAL_ISSUER:fila-painel-emissor}
+    validade-dias: ${PAINEL_CREDENCIAL_VALIDADE_DIAS:365}
 logging:
   level:
     root: WARN

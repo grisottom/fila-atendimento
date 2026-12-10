@@ -6,19 +6,12 @@ RUN npm install
 COPY index.html vite.config.js ./
 COPY src ./src
 COPY public ./public
-# Build-arg opcional com a URL pública do Keycloak (default vazio → o front cai em
-# http://localhost:8080). O Vite embute variáveis VITE_* no momento do build.
-ARG VITE_KEYCLOAK_URL=""
-ENV VITE_KEYCLOAK_URL=${VITE_KEYCLOAK_URL}
-# Realm e client_id do IdP (opcionais; vazio → fila-atendimento / fila-atendimento).
-ARG VITE_KEYCLOAK_REALM=""
-ENV VITE_KEYCLOAK_REALM=${VITE_KEYCLOAK_REALM}
-ARG VITE_KEYCLOAK_CLIENT_ID=""
-ENV VITE_KEYCLOAK_CLIENT_ID=${VITE_KEYCLOAK_CLIENT_ID}
-# Configuração OIDC genérica (opcional). Se VITE_OIDC_ISSUER_URL ficar vazio, o issuer
-# é montado com VITE_KEYCLOAK_URL + VITE_KEYCLOAK_REALM (compatibilidade).
+# Configuração do IdP OIDC (opcional no build: em runtime vale OIDC_* do container, ver
+# docker-entrypoint.d/40-app-config.sh). O Vite embute variáveis VITE_* no momento do build.
+# Issuer do IdP (vazio → http://localhost:8080/realms/fila-atendimento, o do compose local).
 ARG VITE_OIDC_ISSUER_URL=""
 ENV VITE_OIDC_ISSUER_URL=${VITE_OIDC_ISSUER_URL}
+# client_id público do app (vazio → fila-atendimento).
 ARG VITE_OIDC_CLIENT_ID=""
 ENV VITE_OIDC_CLIENT_ID=${VITE_OIDC_CLIENT_ID}
 # Scopes solicitados ao IdP (vazio → openid).

@@ -79,7 +79,7 @@ Autorização (ver [SecurityConfig](#segurança)): `/api/admin/**` exige role `a
 | POST | `/recepcionar` | Recepciona a pessoa (CPF + serviço), gera senha e insere na fila. Body `TriagemRequest`, retorna `TriagemResponse`. |
 | PUT | `/atualizar/{id}` | Altera o serviço de um item (volta a `AGUARDANDO`). Body `{ "servicoId": "..." }`. |
 | GET | `/agendamentos/{agenciaId}?page=&size=` | Agendamentos do dia (paginado). |
-| GET | `/atendimentos/{agenciaId}` | Itens do dia em `AGUARDANDO`/`AGENDADO_FUTURO`/`CANCELADO`/`AUSENTE`/`FALHA_DLQ`. |
+| GET | `/atendimentos/{agenciaId}` | Itens do dia em `AGUARDANDO`/`AGENDADO_FUTURO`/`CANCELADO`/`AUSENTE`/`FALHA_DLQ`. Cada item traz `categoriaPrioridade`. |
 | POST | `/republicar/{id}` | Rede de segurança: republica manualmente um item na fila do broker. |
 
 ### `/api/atendimento`
@@ -94,7 +94,7 @@ Autorização (ver [SecurityConfig](#segurança)): `/api/admin/**` exige role `a
 | POST | `/cancelar/{id}` | Transição para `CANCELADO`. |
 | GET | `/estacoes/{agenciaId}` | Lista estações. |
 | GET | `/meus-servicos?agenciaId=` | Serviços que o atendente pode chamar. |
-| GET | `/fila-disponivel?agenciaId=` | Fila de espera filtrada pelas permissões do atendente. |
+| GET | `/fila-disponivel?agenciaId=` | Fila de espera filtrada pelas permissões do atendente. Cada item traz `categoriaPrioridade`. A ordem da lista é a do banco (horário agendado, posição); a ordem real de chamada é a da fila JMS (prioridade, depois FIFO). |
 
 ### `/api/admin`
 
@@ -106,6 +106,7 @@ Autorização (ver [SecurityConfig](#segurança)): `/api/admin/**` exige role `a
 | GET / POST / PUT / DELETE | `/atendentes/...` | Gestão de atendentes e permissões. |
 | GET | `/servicos` | Lista serviços. |
 | GET / POST / DELETE | `/paineis-servicos/...` | Associação painel↔serviço. |
+| GET / POST / DELETE | `/painel/{id}/credencial` | Credencial de dispositivo do painel: estado / gera (ou gera de novo, invalidando a anterior; devolve o token **uma única vez**) / revoga. Ver [Credencial de painel](#credencial-de-painel). |
 
 ---
 
@@ -159,6 +160,8 @@ Os **consumos de fila** (heartbeat, replay, DLQ): cada listener monta seu própr
 | `replay-request` | queue | api-painel → `ReplayListener` | consome via container do `ReplayListener` |
 | `painel-heartbeat` | queue | api-painel → `HeartbeatListener` | consome via container do `HeartbeatListener` |
 | `DLQ` | queue | broker → `DlqListener` | consome via container do `DlqListener` |
+| `painel-credencial` | tópico | `PainelCredencialService` → api-painel | publica via `jmsTemplate` a credencial vigente do painel (`jti` nulo = revogada) |
+| `painel-credenciais-request` | queue | api-painel → `CredenciaisPainelRequestListener` | consome via container do listener e republica as vigentes |
 
 Listeners (cada um monta seu `DefaultMessageListenerContainer` no `@PostConstruct`):
 
@@ -287,6 +290,15 @@ O ack segue o resultado da transação: retorno normal **comita** (remove da DLQ
 
 > **Por que o contador vive no item, e não no broker?** O `JMSXDeliveryCount` do Artemis conta reentregas *dentro* de uma mesma permanência na fila; ele **reseta a cada ciclo de DLQ** — comprovado empiricamente: a mensagem reinjetada (DLQ → `resetarPublicacao` → outbox) volta sempre com `JMSXDeliveryCount = 1`. Um teto anti-loop baseado nele nunca dispararia (loop infinito fila → DLQ → fila). Por isso o contador precisa persistir no item: o `tentativas_dlq` em `fila_atendimento` é o único estado que sobrevive ao ciclo de DLQ. O teto vem de `atendimento.dlq-max-reprocessos` (ver [Configuração](#configuração-applicationyml)).
 
+### Itens retidos pela pré-triagem (`AGENDADO_FUTURO`)
+
+Um item `AGENDADO_FUTURO` **não tem mensagem no broker** (é persistido sem publicar), então ainda não passa por redelivery nem por DLQ: essas camadas só valem depois que o `OutboxPublisher` o libera e o promove a `AGUARDANDO`. Em consequência:
+- A varredura de falha de publicação (`publicarPendentes`) filtra `AGUARDANDO` e **ignora** os retidos; a liberação (`liberarAgendadosFuturos`) é uma varredura à parte.
+- Se a publicação na liberação falhar, o item **continua `AGENDADO_FUTURO`** (não vira `AGUARDANDO` com `publicadoNoBroker=false`) e é reavaliado no próximo ciclo.
+- O `DlqReprocessor` nunca recebe um retido; e, se recebesse, a checagem de idempotência (só reprocessa o que está `AGUARDANDO`) o descartaria.
+- `POST /republicar/{id}` recusa o retido: só aceita `AGUARDANDO` ou `FALHA_DLQ`.
+- O retido também não aparece na fila do atendente (`/fila-disponivel` lista só `AGUARDANDO`) nem gera evento para o painel.
+
 ### As quatro camadas de garantia
 
 Os mecanismos acima formam uma defesa em camadas, cada uma cobrindo a falha da anterior:
@@ -302,6 +314,17 @@ A camada 4 é insubstituível porque é a única cuja fonte de verdade é o banc
 
 ---
 
+## Credencial de painel
+
+O painel (monitor) não faz login: usa um JWT de dispositivo emitido por esta API (`PainelCredencialService`), validado pela `api-painel` só com a chave pública.
+
+- **Emissão:** `POST /api/admin/painel/{id}/credencial` (papel `admin`). JWT RS256 com `iss`, `agencia`, `painel` (o `numero_painel`), `scope=painel:read`, `jti`, `iat`, `exp` (padrão 365 dias) e `kid` no cabeçalho. O token **não é persistido**; só aparece nesta resposta.
+- **Banco:** a tabela `painel` guarda só metadados: `credencial_jti` (a credencial vigente), `credencial_status` (`ATIVA`/`REVOGADA`), `credencial_expira_em`, `credencial_criada_em`, `credencial_criada_por`. Gerar de novo sobrescreve o `jti` e invalida a credencial anterior.
+- **Chave:** a privada vem de um arquivo PEM (`painel.credencial.private-key-file`), montado só nesta API (Secret no Kubernetes). Nunca fica no banco nem no repositório. Gerar o par local: `infra/painel-credencial/gerar-chave.sh`. Trocar a chave invalida todas as credenciais emitidas. Todas as réplicas devem usar a mesma chave.
+- **Propagação:** cada geração/revogação/exclusão de painel publica no tópico `painel-credencial` (`{agenciaId, painelId, jti, exp}`; `jti` nulo = sem credencial válida). Na subida, a `api-painel` pede a carga pela fila `painel-credenciais-request` e o `CredenciaisPainelRequestListener` republica as vigentes.
+- **Excluir o painel** também avisa a `api-painel` (o JWT ainda não venceu).
+
+---
 ## Segurança
 
 `SecurityConfig` configura um **OAuth2 Resource Server** validando JWTs do Keycloak (realm `fila-atendimento`). CSRF desabilitado, sessões `STATELESS`. Um `JwtAuthenticationConverter` extrai `realm_access.roles` e mapeia cada role para a autoridade `ROLE_<role>`.
@@ -322,6 +345,8 @@ Tratamento de erros (`GlobalExceptionHandler`, `@RestControllerAdvice`): `Illega
 | `atendimento.exigir-painel-ativo` | `true` | Em produção, recusa chamada sem painel ativo. `false` libera (ex.: teste de carga). Env: `ATENDIMENTO_EXIGIR_PAINEL_ATIVO`. |
 | `atendimento.dlq-nome` | `DLQ` | Nome da fila dead-letter no broker. |
 | `atendimento.dlq-max-reprocessos` | `2` | Teto de reprocessos da DLQ antes de `FALHA_DLQ`. |
+| `painel.credencial.private-key-file` | (vazio) | Chave privada (PEM PKCS#8, RSA) que assina a credencial do painel. Sem ela, gerar credencial responde 409. Env: `PAINEL_CREDENCIAL_PRIVATE_KEY_FILE`. |
+| `painel.credencial.kid` / `.issuer` / `.validade-dias` | `painel-1` / `fila-painel-emissor` / `365` | `kid` do cabeçalho, `iss` e validade do JWT. Envs: `PAINEL_CREDENCIAL_KID`, `_ISSUER`, `_VALIDADE_DIAS`. |
 | `atendimento.intervalo-agendamento-min` | `15` | Intervalo típico (min) entre horários da agenda. A **janela** de retenção da pré-triagem é `2 ×` este valor. Env: `ATENDIMENTO_INTERVALO_AGENDAMENTO_MIN`. Ver [Pré-triagem](#pré-triagem-retenção-de-agendados-adiantados). |
 
 Dependências externas em runtime: Postgres com o schema `fila_atendimento` já criado, broker Artemis (com `DLQ` configurada no `broker.xml`) e Keycloak para validação dos JWT.

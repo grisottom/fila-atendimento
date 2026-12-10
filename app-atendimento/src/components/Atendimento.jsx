@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import useSWR from "swr";
 import { api } from "../services/api";
 import { tokenParsed } from "../services/oidc";
+import PrioridadeBadge from "./PrioridadeBadge";
 
 function getAgenciaKey() {
   return `app_agencia_${tokenParsed().preferred_username}`;
@@ -253,6 +254,7 @@ export default function Atendimento() {
                     <th style={{ padding: "6px 10px" }}>Senha</th>
                     <th style={{ padding: "6px 10px" }}>Nome</th>
                     <th style={{ padding: "6px 10px" }}>Serviço</th>
+                    <th style={{ padding: "6px 10px" }}>Prioridade</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -262,6 +264,7 @@ export default function Atendimento() {
                       <td style={{ padding: "6px 10px", fontWeight: "bold" }}>{f.senha}</td>
                       <td style={{ padding: "6px 10px" }}>{f.nomePessoa}</td>
                       <td style={{ padding: "6px 10px" }}>{f.servicoId}</td>
+                      <td style={{ padding: "6px 10px" }}><PrioridadeBadge categoria={f.categoriaPrioridade} /></td>
                     </tr>
                   ))}
                 </tbody>

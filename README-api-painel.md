@@ -13,7 +13,7 @@ API Spring Boot **sem persistência** que conecta os painéis de chamada (fronte
 | Java | 21 (virtual threads habilitados) |
 | Spring Boot | 3.3.0 |
 | Mensageria | ActiveMQ Artemis (JMS) via `spring-boot-starter-artemis` + `artemis-jakarta-client` |
-| Segurança | OAuth2 Resource Server (JWT do Keycloak) |
+| Segurança | OAuth2 Resource Server (JWT de credencial de painel, RS256, emitido pela api-atendimento) |
 | Transporte ao browser | Server-Sent Events (SSE) sobre Spring MVC |
 | Porta HTTP | `8081` |
 | Persistência | **nenhuma** (todo o estado é efêmero/em memória) |
@@ -50,7 +50,7 @@ config/        SecurityConfig — resource server JWT (token via header OU query
 |--------|---------|-----------|
 | GET | `/api/painel/sse/{agenciaId}/{painelId}` | Abre o stream SSE do painel. Produz `text/event-stream`. |
 
-O endpoint valida que o claim JWT `agencia` corresponde ao `{agenciaId}` do path — caso contrário, responde `403`. Em sucesso, registra o emitter e devolve um `SseEmitter` de duração "infinita" (`Long.MAX_VALUE`).
+O endpoint exige que os claims `agencia` **e** `painel` do token correspondam a `{agenciaId}` e `{painelId}` do path — caso contrário, responde `403`. Em sucesso, registra o emitter e devolve um `SseEmitter` de duração "infinita" (`Long.MAX_VALUE`).
 
 Eventos SSE enviados ao browser:
 - `painel-update` — corpo JSON do evento de atendimento (senha, nome, estação, status).
@@ -115,6 +115,8 @@ Os heartbeats são publicados como **NON_PERSISTENT** — é sinal de liveness d
 | `agencia.*.painel.*` | tópico (wildcard) | **Consome** eventos de atendimento e roteia para o SSE do painel. |
 | `replay-request` | queue | **Publica** o pedido de replay ao conectar/reconectar. |
 | `painel-heartbeat` | queue | **Publica** o liveness (online/offline, periódico), NON_PERSISTENT. |
+| `painel-credencial` | tópico | **Consome** a credencial vigente de cada painel (`jti`) e as revogações. |
+| `painel-credenciais-request` | queue | **Publica** o pedido de carga das credenciais vigentes (na subida; repete a cada 1 min até chegar algum evento). |
 
 O consumo usa o container compartilhado; as publicações usam `JmsTemplate` pontuais (`pubSubDomain=false` para as filas).
 
@@ -122,14 +124,17 @@ O consumo usa o container compartilhado; as publicações usam `JmsTemplate` pon
 
 ## Segurança
 
-`SecurityConfig` configura um **OAuth2 Resource Server** validando JWTs do Keycloak (realm `fila-atendimento`), com sessões `STATELESS` e CSRF desabilitado. Todas as rotas exigem autenticação.
+Autenticação por **credencial de dispositivo do painel**: JWT RS256 emitido pela `api-atendimento` (claims `agencia`, `painel`, `scope=painel:read`, `jti`, `exp`). Não há mais login Keycloak aqui. O `SecurityConfig` valida a assinatura só com a **chave pública** (`painel.credencial.public-key-file`, obrigatória), além de `exp`, `iss` e do `jti`. Sessões `STATELESS`, CSRF desabilitado. `/api/painel/sse/**` exige o escopo `painel:read`; qualquer outra rota é negada.
 
-Detalhe importante do SSE: o `EventSource` nativo do browser **não** suporta headers customizados, então o `DefaultBearerTokenResolver` é configurado com `setAllowUriQueryParameter(true)` — o token pode vir no header `Authorization` **ou** no query param `access_token`. Além do JWT válido, o controller exige que o claim `agencia` do token bata com a agência da URL.
+O token vai no header `Authorization: Bearer ...`. O parâmetro `?access_token=` **não é mais aceito** (a URL aparece em logs de acesso e o token vale meses). O `app-painel` lê o SSE via `fetch`.
 
-> Nota: o token é validado apenas na **abertura** do stream; ele não é revalidado enquanto a conexão fica aberta. Quando o token expira e o `EventSource` do browser tenta reconectar, a reabertura falha com `401` — por isso a renovação proativa do token (antes de expirar, recriando o `EventSource`) é responsabilidade do front-end (`app-painel`).
+**`jti` vigente (`CredencialPainelRegistry`):** a API guarda, em memória, o `jti` vigente de cada `agencia:painel`. Um token só vale se o seu `jti` for o vigente; painel desconhecido ou sem credencial é rejeitado. O mapa é alimentado pelo tópico `painel-credencial` (mudanças em tempo real) e, na subida, pelo pedido de carga à `api-atendimento` (fila `painel-credenciais-request`). Até a carga chegar, as conexões são recusadas (401) e o `app-painel` tenta de novo. Não há denylist: um token já substituído não coincide com o `jti` vigente, nem após reiniciar esta API.
+
+Quando uma credencial é revogada ou substituída, a conexão SSE aberta daquele painel é encerrada (o token só é validado ao abrir o stream).
+
+> Limite conhecido: se o broker estiver fora na hora da revogação, a API só descobre na próxima carga (reinício).
 
 ---
-
 ## Configuração (`application.yml`)
 
 | Chave | Padrão | Descrição |
@@ -138,11 +143,12 @@ Detalhe importante do SSE: o `EventSource` nativo do browser **não** suporta he
 | `spring.threads.virtual.enabled` | `true` | Virtual threads (Java 21): conexões SSE ociosas não prendem platform threads do Tomcat. |
 | `spring.artemis.broker-url` | `tcp://localhost:61616` | Broker Artemis. |
 | `spring.jms.pub-sub-domain` | `true` | Domínio pub/sub padrão (tópicos). |
-| `spring.security.oauth2...issuer-uri` | `http://localhost:8080/realms/fila-atendimento` | Emissor dos JWT. |
+| `painel.credencial.public-key-file` | (obrigatório) | Chave pública (PEM X.509) que valida a credencial. Env: `PAINEL_CREDENCIAL_PUBLIC_KEY_FILE`. |
+| `painel.credencial.issuer` | `fila-painel-emissor` | `iss` esperado. Env: `PAINEL_CREDENCIAL_ISSUER`. |
 
 As configurações de `logging` reduzem o ruído de desconexões SSE (broken pipe) do Tomcat/Coyote, esperadas quando browsers fecham a conexão.
 
-Dependências externas em runtime: broker Artemis e Keycloak para validação dos JWT. **Não** depende de banco de dados.
+Dependências externas em runtime: broker Artemis e o arquivo da chave pública. **Não** depende de banco de dados.
 
 ---
 
@@ -152,7 +158,7 @@ Dependências externas em runtime: broker Artemis e Keycloak para validação do
 # Build do jar (a partir deste diretório)
 mvn clean package
 
-# Executar localmente (requer Artemis e Keycloak no ar)
+# Executar localmente (requer Artemis e a chave pública; ver infra/painel-credencial/gerar-chave.sh)
 mvn spring-boot:run
 # ou
 java -jar target/api-painel-1.0.0.jar

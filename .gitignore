@@ -12,3 +12,6 @@ dist/
 # Arquivos gerados para teste de carga
 infra/keycloak/realm-export-teste.json
 infra/keycloak/realm-combined.json
+
+# Chaves da credencial de painel (geradas localmente por gerar-chave.sh)
+infra/painel-credencial/*.pem

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import useSWR from "swr";
 import { api } from "../services/api";
 import { tokenParsed } from "../services/oidc";
+import PrioridadeBadge from "./PrioridadeBadge";
 
 function getStorageKey() {
   return `app_agencia_${tokenParsed().preferred_username}`;
@@ -293,6 +294,7 @@ export default function Triagem() {
                 <th style={{ padding: "6px 10px" }}>CPF</th>
                 <th style={{ padding: "6px 10px" }}>Nome</th>
                 <th style={{ padding: "6px 10px" }}>Serviço</th>
+                <th style={{ padding: "6px 10px" }}>Prioridade</th>
                 <th style={{ padding: "6px 10px" }}>Status</th>
                 <th style={{ padding: "6px 10px" }}>Chegada</th>
                 <th style={{ padding: "6px 10px" }}>Ações</th>
@@ -312,6 +314,7 @@ export default function Triagem() {
                   <td style={{ padding: "6px 10px" }}>{a.cpf}</td>
                   <td style={{ padding: "6px 10px" }}>{a.nomePessoa}</td>
                   <td style={{ padding: "6px 10px" }}>{servicos.find(s => s.id === a.servicoId)?.nome || a.servicoId}</td>
+                  <td style={{ padding: "6px 10px" }}><PrioridadeBadge categoria={a.categoriaPrioridade} /></td>
                   <td style={{ padding: "6px 10px", color: a.status === "FALHA_DLQ" ? "#d32f2f" : a.status === "AUSENTE" ? "orange" : a.status === "AGENDADO_FUTURO" ? "#1976d2" : "inherit", fontWeight: a.status === "FALHA_DLQ" ? "bold" : "normal", fontStyle: a.status === "AGENDADO_FUTURO" ? "italic" : "normal" }}>{rotuloStatus(a.status)}</td>
                   <td style={{ padding: "6px 10px" }}>{a.horarioChegada ? new Date(a.horarioChegada).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}</td>
                   <td style={{ padding: "6px 10px" }}>

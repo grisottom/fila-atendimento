@@ -196,7 +196,7 @@ O Keycloak usa H2 em memória e importa apenas os usuários essenciais (~7), com
 | Script                              | Descrição                                                        |
 |-------------------------------------|------------------------------------------------------------------|
 | `01-setup-usuarios-keycloak.sh`     | Cria atendentes no Keycloak (role `atendente`) e no banco (permissões) |
-| `02-teste-painel-sse.sh`            | Abre conexões SSE simulando painéis e exibe eventos em tempo real |
+| `02-teste-painel-sse.sh`            | Gera a credencial de cada painel (admin da agência → `POST /api/admin/painel/{id}/credencial`), abre as conexões SSE com ela e exibe eventos em tempo real. Credenciais novas a cada execução, sem cache |
 | `03-teste-atendimento.sh`           | Teste de carga: triagem → chamada → atendimento → finalização em paralelo |
 | `04-limpar-cache.sh`                | Remove tokens em cache e logs de execuções de teste anteriores |
 
@@ -209,7 +209,8 @@ docker compose up -d --build
 # 2. Cria usuários de teste no Keycloak + banco (idempotente)
 ./teste/01-setup-usuarios-keycloak.sh
 
-# 3. Abre painéis SSE (em outro terminal)
+# 3. Abre painéis SSE (em outro terminal). Gera credenciais novas para os painéis (e cria a
+#    agência/painel no banco se ainda não existirem); a credencial anterior de cada painel deixa de valer
 ./teste/02-teste-painel-sse.sh
 
 # 4. Executa fluxo completo

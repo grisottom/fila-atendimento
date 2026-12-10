@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useRef } from "react";
-import { tokenValido, logout } from "../services/oidc";
+import React, { useEffect, useState } from "react";
+import { lerSSE } from "../services/sse";
+import { diasParaVencer } from "../services/credencial";
 
 const blinkKeyframes = `
 @keyframes blink {
@@ -10,54 +11,59 @@ const blinkKeyframes = `
 
 const API_URL = import.meta.env.VITE_API_PAINEL_URL || "";
 
-// Intervalo de renovação proativa do token (ms). Default 10 min; sobrescrevível
-// via VITE_TOKEN_REFRESH_MS para experimentos (ex.: 60000 = 1 min).
-const TOKEN_REFRESH_MS = Number(import.meta.env.VITE_TOKEN_REFRESH_MS) || 10 * 60 * 1000;
+function esperar(ms, signal) {
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => { clearTimeout(t); resolve(); }, { once: true });
+  });
+}
 
-export default function TelaChamadas({ agenciaId, painelNumero, onDesativar, username }) {
+export default function TelaChamadas({ credencial, onReparear }) {
+  const agenciaId = credencial.agencia;
+  const painelNumero = credencial.painel;
   const [chamadas, setChamadas] = useState([]);
   const [historico, setHistorico] = useState([]);
-  const eventSourceRef = useRef(null);
+  // "conectando" | "conectado" | "offline" | "recusada"
+  const [conexao, setConexao] = useState("conectando");
 
   useEffect(() => {
-    conectarSSE();
+    const ctrl = new AbortController();
+    const url = `${API_URL}/api/painel/sse/${agenciaId}/${painelNumero}`;
 
-    // Renova o token periodicamente (TOKEN_REFRESH_MS, default 10 min) para manter
-    // a sessão do IdP ativa (evita expiração por inatividade da sessão SSO).
-    const refreshInterval = setInterval(() => {
-      tokenValido(300).catch(() => {
-        logout();
-      });
-    }, TOKEN_REFRESH_MS);
+    (async () => {
+      while (!ctrl.signal.aborted) {
+        let recusada = false;
+        try {
+          setConexao("conectando");
+          await lerSSE(url, credencial.token, {
+            signal: ctrl.signal,
+            onOpen: () => setConexao("conectado"),
+            onEvent: (nome, dados) => {
+              if (nome !== "painel-update") return;
+              const data = JSON.parse(dados);
+              setChamadas((prev) => atualizarChamadas(prev, data));
+              setHistorico((prev) => atualizarHistorico(prev, data));
+            },
+          });
+        } catch (e) {
+          if (ctrl.signal.aborted) return;
+          recusada = e.status === 401 || e.status === 403;
+        }
+        if (ctrl.signal.aborted) return;
+        setConexao(recusada ? "recusada" : "offline");
+        // Jitter na reconexão: evita o "thundering herd" quando muitos painéis caem juntos
+        // (ex.: reinício de pods): 1-10s. Credencial recusada pode ser transitória (a api-painel
+        // ainda carregando as credenciais na subida), então NUNCA apaga o token sozinha: só espera
+        // mais (30-60s) e continua tentando.
+        const delay = recusada
+          ? 30000 + Math.floor(Math.random() * 30000)
+          : 1000 + Math.floor(Math.random() * 9000);
+        await esperar(delay, ctrl.signal);
+      }
+    })();
 
-    return () => {
-      clearInterval(refreshInterval);
-      if (eventSourceRef.current) eventSourceRef.current.close();
-    };
+    return () => ctrl.abort();
   }, []);
-
-  async function conectarSSE() {
-    const token = await tokenValido(30);
-    const url = `${API_URL}/api/painel/sse/${agenciaId}/${painelNumero}?access_token=${token}`;
-    const es = new EventSource(url);
-    eventSourceRef.current = es;
-
-    es.addEventListener("painel-update", (event) => {
-      const data = JSON.parse(event.data);
-      setChamadas((prev) => atualizarChamadas(prev, data));
-      setHistorico((prev) => atualizarHistorico(prev, data));
-    });
-
-    es.onerror = () => {
-      es.close();
-      // Jitter na reconexão: evita o "thundering herd" quando muitos painéis caem
-      // juntos (ex.: reinício de pods). Em vez de todos reabrirem no mesmo instante,
-      // cada um aguarda um atraso aleatório, espalhando a rajada de replay-requests
-      // no tempo. Base curta (1s) + componente aleatório de até 9s → janela de 1-10s.
-      const delay = 1000 + Math.floor(Math.random() * 9000);
-      setTimeout(conectarSSE, delay);
-    };
-  }
 
   function atualizarChamadas(prev, nova) {
     const filtrado = prev.filter((c) => c.senha !== nova.senha);
@@ -79,11 +85,21 @@ export default function TelaChamadas({ agenciaId, painelNumero, onDesativar, use
       <style>{blinkKeyframes}</style>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h1>Painel {painelNumero} — {agenciaId}</h1>
-        <span>
-          {username} | <button onClick={onDesativar} style={{ padding: "8px 16px" }}>Desativar</button>
-        </span>
       </div>
-
+      {conexao === "offline" && (
+        <p style={{ color: "#ffb74d" }}>Sem conexão com o servidor. Tentando reconectar...</p>
+      )}
+      {conexao === "recusada" && (
+        <p style={{ color: "#ef5350" }}>
+          Credencial recusada pelo servidor (revogada, substituída ou ainda sendo carregada). Tentando novamente.{" "}
+          <button onClick={onReparear}>Parear novamente</button>
+        </p>
+      )}
+      {diasParaVencer(credencial) < 30 && (
+        <p style={{ color: "#ffb74d" }}>
+          A credencial deste painel vence em {Math.max(diasParaVencer(credencial), 0)} dia(s). Gere uma nova no app de atendimento.
+        </p>
+      )}
       {chamadas.length === 0 && (
         <p style={{ textAlign: "center", marginTop: 60, fontSize: 24, opacity: 0.5 }}>Aguardando chamadas...</p>
       )}
