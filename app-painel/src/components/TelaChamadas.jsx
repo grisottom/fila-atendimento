@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { lerSSE } from "../services/sse";
 import { diasParaVencer } from "../services/credencial";
+import TelaCheia from "./TelaCheia";
 
 const blinkKeyframes = `
 @keyframes blink {
@@ -82,6 +83,7 @@ export default function TelaChamadas({ credencial, onReparear }) {
 
   return (
     <div style={{ padding: 24, backgroundColor: "#1a1a2e", minHeight: "100vh", color: "#fff" }}>
+      <TelaCheia />
       <style>{blinkKeyframes}</style>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h1>Painel {painelNumero} — {agenciaId}</h1>

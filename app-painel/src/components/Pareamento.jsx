@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { salvar } from "../services/credencial";
+import InstalarPwa from "./InstalarPwa";
 
 // Tela de pareamento: o painel só funciona com uma credencial gerada pelo admin no app-atendimento.
 // O caminho normal é abrir o painel pelo botão "Abrir painel" de lá (token no fragmento da URL);
@@ -38,6 +39,7 @@ export default function Pareamento({ erroInicial, aviso, onPareado }) {
         {erro && <div style={{ color: "#d32f2f" }}>{erro}</div>}
         <button type="submit">Parear</button>
       </form>
+      <div style={{ marginTop: 16 }}><InstalarPwa /></div>
     </div>
   );
 }

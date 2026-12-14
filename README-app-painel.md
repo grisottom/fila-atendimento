@@ -66,34 +66,16 @@ As variáveis `VITE_OIDC_*`, `VITE_KEYCLOAK_*` e `VITE_TOKEN_REFRESH_MS`, e as v
 
 ---
 
-## Instalação no computador do monitor (Windows + Firefox)
+## Uso no computador do monitor
 
-O painel roda no Firefox em modo quiosque, num perfil **dedicado** (a credencial fica no `localStorage` do perfil). Os arquivos estão em `app-atendimento/public/instalador/` (`instalar-painel.ps1` e `user.js`), servidos pelo próprio app-atendimento. Não precisa de administrador, exceto, talvez, para `-DesativarSuspensao` (não testado).
+O painel é um Web-App: abra a URL do `app-painel` no navegador do monitor (em **Configuração > Painéis** do app-atendimento há o link **Abrir Web-App do painel**), faça o pareamento uma vez (**Gerar credencial** e **Abrir painel neste computador**) e deixe a página em tela cheia (`F11`).
 
-**Caminho rápido (um arquivo só):** no app-atendimento, em **Configuração > Painéis**, clique **Baixar instalador do monitor (Windows + Firefox)**. O arquivo `instalar-painel-monitor.cmd` já leva as URLs deste ambiente (o painel vem de `APP_PAINEL_URL`; o atendimento é a tela de Configuração em que você está). Copie-o para o computador do monitor e dê dois cliques. O Windows pode pedir confirmação por ser um arquivo baixado e sem assinatura. Ele extrai o `.ps1` e o `user.js` numa pasta temporária, roda o instalador (atalhos **Painel** e **Parear painel**, perfil e inicialização) e apaga a pasta. O token da credencial não vai no arquivo: o pareamento (passo 3) continua o mesmo. Para as demais opções (`-DesativarSuspensao`, `-PerfilDir`, etc.), use o passo a passo abaixo.
-
-1. **Instalar o Firefox** (testado com o 161; `-kiosk` exige 71 ou mais) e copiar os dois arquivos de `app-atendimento/public/instalador/` para uma mesma pasta do computador.
-2. **Rodar o script:**
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\instalar-painel.ps1 `
-     -UrlPainel "https://<host>/app-painel/" `
-     -UrlAtendimento "https://<host>/app-atendimento/configuracao" `
-     -DesativarSuspensao
-   ```
-   Cria o perfil (padrão `C:\Painel\perfil`) com o `user.js`, os atalhos **Painel** (quiosque) e **Parear painel** na Área de Trabalho, e copia o atalho **Painel** para a pasta Inicializar. Outras opções: `-PerfilDir`, `-FirefoxExe`, `-PastaAtalhos`, `-SemInicializacao` e `-Remover` (apaga os atalhos; o perfil fica).
-3. **Parear (uma vez por monitor):** abra **Parear painel**, entre como `admin`, vá em **Configuração > Painéis**, clique **Gerar credencial** e depois **Abrir painel neste computador**. O painel abre no mesmo perfil e guarda a credencial. Feche o Firefox: o perfil só aceita **uma instância por vez**, então o atalho **Painel** não abre enquanto o de pareamento estiver aberto.
-4. **Usar:** abra **Painel**. Para sair do quiosque, use `Alt+F4`.
-5. **Voltar sozinho após queda de energia:** além do atalho em Inicializar, configure no Windows o **login automático** do usuário (`netplwiz`, ou o Autologon da Sysinternals) e, na BIOS, "Restore on AC Power Loss = Power On". O script não faz o login automático, porque ele exige a senha do usuário.
-
-**Cuidados**
-- A credencial é guardada por **origem** (esquema + host + porta). A URL do painel do atalho precisa ter a mesma origem do `APP_PAINEL_URL` do app-atendimento; senão o quiosque abre sem credencial e mostra a tela de pareamento.
-- O `user.js` desliga a atualização automática do Firefox, para não reiniciar no meio do expediente. Atualize o Firefox em janela de manutenção.
-- Não use janela privativa (`-private-window`): o localStorage seria descartado ao fechar.
-- Com HTTPS de CA privada ou corporativa, o `user.js` já manda o Firefox confiar nas CAs instaladas no Windows (`security.enterprise_roots.enabled`).
-- Para trocar a credencial (revogada, vencida ou painel novo), repita o passo 3.
+- A credencial fica no `localStorage` do navegador, por **origem** (esquema + host + porta). Use sempre a mesma URL e o mesmo navegador/perfil do pareamento; não use janela privativa.
+- Para o painel voltar após reinício, configure o navegador para abrir a URL ao iniciar e o Windows para fazer login automático.
+- **PWA:** o `app-painel` tem `manifest.webmanifest` (modo tela cheia) e ícones em `public/`. Na tela de pareamento aparece o botão **Instalar painel (PWA)** quando o navegador permite (HTTPS ou `localhost`, app ainda não instalado); também dá para usar o menu do navegador (Instalar app). Instalado, o painel abre em janela própria e a credencial continua no `localStorage` da mesma origem. **Quiosque:** o manifest já pede tela cheia, e a tela de chamadas entra em tela cheia no primeiro toque, clique ou tecla (o navegador exige esse gesto). Para um modo quiosque de verdade (sem barra, sem sair por atalhos comuns), abra o app com a flag do navegador, por exemplo no Chrome: `chrome.exe --kiosk --app=https://<host>/app-painel/ --user-data-dir=C:\Painel\perfil`. Use sempre o mesmo `--user-data-dir` do pareamento, porque a credencial fica no `localStorage` do perfil. Alt+F4 fecha. A flag é do atalho do monitor, não do PWA. Não há service worker: sem rede, o painel não abre.
+- Para trocar a credencial (revogada, vencida ou painel novo), repita o pareamento.
 
 ---
-
 ## Build e execução
 
 ```bash
