@@ -57,7 +57,7 @@ A agência é obtida automaticamente do claim `agencia` do token e exibida como 
 - **Copiar token:** para colar na tela de pareamento do painel.
 
 
-**Instalador do monitor:** o botão **Baixar instalador do monitor (Windows + Firefox)**, abaixo da tabela de painéis, gera `instalar-painel-monitor.cmd`, um instalador de um arquivo só, com a URL do painel (`APP_PAINEL_URL`) e a desta tela de Configuração. Roda no computador do monitor e cria o perfil dedicado do Firefox, os atalhos "Painel" (quiosque) e "Parear painel" e a inicialização automática. Não leva a credencial. Os arquivos-base ficam em `public/instalador/`; ver o README do `app-painel`.
+**Web-App do painel:** abaixo da tabela de painéis, o link **Abrir Web-App do painel** abre o `app-painel` (`APP_PAINEL_URL`) no navegador. No computador do monitor, abra-o, faça o pareamento e deixe a página em tela cheia.
 
 A URL do `app-painel` vem de `APP_PAINEL_URL` (runtime, via `config.js`) ou `VITE_APP_PAINEL_URL` (build); o padrão é `http://localhost:3000`.
 

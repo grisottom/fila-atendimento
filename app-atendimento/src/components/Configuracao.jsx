@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { api } from "../services/api";
 import { tokenParsed } from "../services/oidc";
-import { urlAppPainel, baixarInstaladorMonitor } from "../services/instaladorMonitor";
+import { urlAppPainel } from "../services/appPainel";
 
 function formatarData(iso) {
   return iso ? new Date(iso).toLocaleDateString() : "—";
@@ -135,13 +135,6 @@ export default function Configuracao() {
     } catch (err) { setMsg(err.message); }
   }
 
-  async function baixarInstalador() {
-    try {
-      await baixarInstaladorMonitor();
-      setMsg("Instalador baixado: execute instalar-painel-monitor.cmd no computador do monitor");
-    } catch (err) { setMsg(err.message); }
-  }
-
   // Abre o app-painel com o token no fragmento (#token=...), que não vai ao servidor nem a logs.
   // Precisa ser chamado direto de um clique (senão o navegador bloqueia o popup).
   function abrirPainelNesteComputador() {
@@ -225,10 +218,9 @@ export default function Configuracao() {
         </tbody>
       </table>
       <div style={{ marginTop: 12 }}>
-        <button type="button" onClick={baixarInstalador}>Baixar instalador do monitor (Windows + Firefox)</button>
+        <a href={urlAppPainel()} target="_blank" rel="noopener noreferrer">Abrir Web-App do painel</a>
         <span style={{ marginLeft: 8, color: "#666", fontSize: 13 }}>
-          Rode no computador do monitor: cria o perfil do Firefox, os atalhos "Painel" e "Parear painel" e a
-          inicialização automática. O monitor abrirá {urlAppPainel()}.
+          Abra no navegador do computador do monitor: {urlAppPainel()}
         </span>
       </div>
       {emitida && (
