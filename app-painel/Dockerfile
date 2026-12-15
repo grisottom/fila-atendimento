@@ -1,5 +1,5 @@
 # Imagens base do registry corporativo (node:20-alpine não existe lá; 22 é a usada no ap1232)
-FROM library/node:22-alpine AS build
+FROM registry-ctn.prevnet/library/node:22-alpine AS build
 WORKDIR /app
 COPY package.json ./
 RUN npm install
@@ -16,7 +16,7 @@ RUN npm run build
 
 # nginx 1.31 (Alpine) do registry corporativo. Escuta na 8080 (porta não privilegiada): funciona sem root,
 # inclusive com o UID aleatório do OpenShift.
-FROM library/nginx:1.31-alpine
+FROM registry-ctn.prevnet/library/nginx:1.31-alpine
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 8080
