@@ -7,18 +7,13 @@ import { UserManager, WebStorageStateStore } from "oidc-client-ts";
 // docker-entrypoint.d/40-app-config.sh gera em config/config.js a partir de OIDC_*):
 //   VITE_OIDC_ISSUER_URL   issuer do IdP (ex.: https://sso.exemplo.com/realms/meu-realm)
 //   VITE_OIDC_CLIENT_ID    client_id público do app
-//   VITE_OIDC_SCOPE        scopes solicitados (default: openid, o mesmo que o keycloak-js enviava)
+//   VITE_OIDC_SCOPE        scopes solicitados (default: openid)
 //   VITE_OIDC_ROLES_CLAIM  caminho do claim de papéis no access token (default: realm_access.roles)
 //
-// Compatibilidade: se VITE_OIDC_ISSUER_URL não vier, o issuer é montado a partir de
-// VITE_KEYCLOAK_URL + VITE_KEYCLOAK_REALM (e VITE_KEYCLOAK_CLIENT_ID para o client_id).
+// Sem VITE_OIDC_ISSUER_URL, usa o issuer do ambiente local de desenvolvimento (compose).
 const env = { ...import.meta.env, ...(window.__APP_CONFIG__ || {}) };
-
-const keycloakUrl = (env.VITE_KEYCLOAK_URL || "http://localhost:8080").replace(/\/+$/, "");
-const keycloakRealm = env.VITE_KEYCLOAK_REALM || "fila-atendimento";
-
-export const issuer = env.VITE_OIDC_ISSUER_URL || `${keycloakUrl}/realms/${keycloakRealm}`;
-export const clientId = env.VITE_OIDC_CLIENT_ID || env.VITE_KEYCLOAK_CLIENT_ID || "fila-atendimento";
+export const issuer = env.VITE_OIDC_ISSUER_URL || "http://localhost:8080/realms/fila-atendimento";
+export const clientId = env.VITE_OIDC_CLIENT_ID || "fila-atendimento";
 const rolesClaim = env.VITE_OIDC_ROLES_CLAIM || "realm_access.roles";
 
 export const userManager = new UserManager({

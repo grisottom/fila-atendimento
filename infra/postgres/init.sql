@@ -22,6 +22,15 @@ CREATE TABLE painel (
     numero_painel INTEGER NOT NULL,
     localizacao VARCHAR(200),
     ultimo_heartbeat TIMESTAMP,
+    -- Credencial de dispositivo do painel (JWT emitido pela api-atendimento).
+    -- Só metadados: nem o token nem a chave privada ficam no banco.
+    -- credencial_jti é o identificador da credencial ATUAL; a api-painel só aceita
+    -- o token cujo jti coincide com ele (renovar/revogar invalida o anterior).
+    credencial_jti VARCHAR(64),
+    credencial_status VARCHAR(10) CHECK (credencial_status IN ('ATIVA', 'REVOGADA')),
+    credencial_expira_em TIMESTAMP,
+    credencial_criada_em TIMESTAMP,
+    credencial_criada_por VARCHAR(100),
     UNIQUE(agencia_id, numero_painel)
 );
 

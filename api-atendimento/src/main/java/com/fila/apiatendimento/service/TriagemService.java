@@ -287,7 +287,8 @@ public class TriagemService {
                                 "CANCELADO", "AUSENTE", DlqReprocessor.STATUS_FALHA_DLQ))
                 .stream()
                 .map(f -> new AtendimentoResponse(f.getId(), f.getSenha(), f.getCpf(), f.getNomePessoa(),
-                        f.getServicoId(), f.getStatus(), null, null, f.getHorarioChegada()))
+                        f.getServicoId(), f.getStatus(), null, null, f.getHorarioChegada(),
+                        f.getCategoriaPrioridade()))
                 .toList();
     }
 

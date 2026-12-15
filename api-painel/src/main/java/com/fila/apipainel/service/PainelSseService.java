@@ -51,9 +51,17 @@ public class PainelSseService {
     /** Único container compartilhado que escuta o wildcard e roteia internamente. */
     private DefaultMessageListenerContainer sharedContainer;
 
-    public PainelSseService(ConnectionFactory connectionFactory, ObjectMapper objectMapper) {
+    public PainelSseService(ConnectionFactory connectionFactory, ObjectMapper objectMapper,
+                            CredencialPainelRegistry credenciais) {
         this.connectionFactory = connectionFactory;
         this.objectMapper = objectMapper;
+        // Credencial revogada/substituída: derruba a conexão aberta (o token só é checado ao conectar).
+        credenciais.aoInvalidar(chave -> {
+            if (emitters.containsKey(chave)) {
+                log.info("Credencial invalidada, encerrando SSE de {}", chave);
+                cleanup(chave);
+            }
+        });
     }
 
     public Set<String> getPaineisConectados() {

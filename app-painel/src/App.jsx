@@ -1,53 +1,48 @@
-import React, { useState } from "react";
-import { tokenParsed, hasRole, logout } from "./services/oidc";
-import ConfiguracaoPainel from "./components/ConfiguracaoPainel";
+import React, { useEffect, useState } from "react";
+import { obter, limpar, capturarDoFragmento, erroDoFragmento } from "./services/credencial";
+import Pareamento from "./components/Pareamento";
 import TelaChamadas from "./components/TelaChamadas";
 
-function getStorageKey(username) {
-  return `painel_config_${username}`;
-}
-
 export default function App() {
-  const username = tokenParsed().preferred_username;
-  const saved = JSON.parse(localStorage.getItem(getStorageKey(username)) || "null");
-  const [config, setConfig] = useState(saved);
+  const [cred, setCred] = useState(() => obter());
+  const [erro, setErro] = useState(() => erroDoFragmento());
+  const [reparear, setReparear] = useState(false);
 
-  if (!hasRole("admin")) {
+  // Novo token no fragmento com a página já aberta (index.jsx trata o da carga inicial).
+  useEffect(() => {
+    const onHash = () => {
+      if (capturarDoFragmento()) {
+        setCred(obter());
+        setErro(erroDoFragmento());
+        setReparear(false);
+      }
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  if (!cred || reparear) {
     return (
-      <div style={{ padding: 40, textAlign: "center" }}>
-        <h2>Acesso negado</h2>
-        <p>Somente usuários com papel 'admin' podem ativar o Painel.</p>
-        <button onClick={() => logout()}>Sair</button>
-      </div>
+      <Pareamento
+        erroInicial={erro}
+        aviso={reparear ? "A credencial atual foi recusada pelo servidor (revogada ou substituída)." : null}
+        onPareado={(c) => {
+          setCred(c);
+          setErro(null);
+          setReparear(false);
+        }}
+      />
     );
-  }
-
-  function ativar(agenciaId, painelNumero) {
-    const c = { agenciaId, painelNumero };
-    localStorage.setItem(getStorageKey(username), JSON.stringify(c));
-    setConfig(c);
-  }
-
-  function desativar() {
-    if (config) {
-      const sk = `painel-${config.agenciaId}-${config.painelNumero}`;
-      localStorage.removeItem(`${sk}-chamadas`);
-      localStorage.removeItem(`${sk}-historico`);
-    }
-    localStorage.removeItem(getStorageKey(username));
-    setConfig(null);
-  }
-
-  if (!config) {
-    return <ConfiguracaoPainel onAtivar={ativar} username={username} />;
   }
 
   return (
     <TelaChamadas
-      agenciaId={config.agenciaId}
-      painelNumero={config.painelNumero}
-      onDesativar={desativar}
-      username={username}
+      key={cred.token}
+      credencial={cred}
+      onReparear={() => {
+        limpar();
+        setReparear(true);
+      }}
     />
   );
 }

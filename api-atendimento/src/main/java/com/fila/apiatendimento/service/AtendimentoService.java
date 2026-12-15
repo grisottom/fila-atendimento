@@ -355,7 +355,7 @@ public class AtendimentoService {
 
     private AtendimentoResponse toResponse(FilaAtendimento fila, String estacaoNome) {
         return new AtendimentoResponse(fila.getId(), fila.getSenha(), fila.getCpf(), fila.getNomePessoa(),
-                fila.getServicoId(), fila.getStatus(), estacaoNome);
+                fila.getServicoId(), fila.getStatus(), estacaoNome, null, null, fila.getCategoriaPrioridade());
     }
 
     public List<Servico> listarServicosPorPermissoes(List<String> permissoes) {

@@ -8,6 +8,7 @@
 #   OIDC_CLIENT_ID    -> VITE_OIDC_CLIENT_ID
 #   OIDC_SCOPE        -> VITE_OIDC_SCOPE
 #   OIDC_ROLES_CLAIM  -> VITE_OIDC_ROLES_CLAIM
+#   APP_PAINEL_URL    -> VITE_APP_PAINEL_URL  (URL pública do app-painel; botão "Abrir painel neste computador")
 #
 # Com rootfs somente leitura, monte um emptyDir em /usr/share/nginx/html/config.
 set -eu
@@ -19,7 +20,7 @@ OUT="${DIR}/config.js"
 esc() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
 
 corpo=""
-for nome in OIDC_ISSUER_URL OIDC_CLIENT_ID OIDC_SCOPE OIDC_ROLES_CLAIM; do
+for nome in OIDC_ISSUER_URL OIDC_CLIENT_ID OIDC_SCOPE OIDC_ROLES_CLAIM APP_PAINEL_URL; do
   eval "valor=\${${nome}:-}"
   [ -n "${valor}" ] || continue
   corpo="${corpo}  \"VITE_${nome}\": \"$(esc "${valor}")\",

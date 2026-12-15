@@ -1,6 +1,6 @@
 # Fila de Atendimento
 
-Sistema de gerenciamento de fila para agências, com suporte a atendimentos agendados e espontâneos, painel de chamadas em tempo real e controle de acesso via Keycloak.
+Sistema de gerenciamento de fila para agências, com suporte a atendimentos agendados e espontâneos, painel de chamadas em tempo real, login via Keycloak para os usuários e credencial de dispositivo para os painéis (monitores).
 
 Este documento é a **visão geral** do sistema. Os detalhes técnicos de cada módulo ficam nos READMEs específicos:
 
@@ -53,16 +53,26 @@ O Traefik roteia as requisições:
 - `localhost:3001/*` → `app-atendimento` (frontend estático)
 - `localhost:3001/api/*` → `api-atendimento`
 
-As duas APIs **não** conversam por REST entre si: a comunicação é 100% via Artemis (tópicos e filas JMS). A `api-atendimento` é a única com banco e detém toda a lógica de negócio; a `api-painel` é stateless e só faz a ponte broker↔browser (SSE).
+As duas APIs **não** se chamam por HTTP: toda a comunicação entre elas passa pelo Artemis (tópicos e filas JMS), nos dois sentidos. A `api-atendimento` é a única com banco e detém a lógica de negócio. A `api-painel` não tem banco: faz a ponte broker↔browser (SSE) e guarda em memória só a credencial vigente de cada painel, que a `api-atendimento` lhe informa.
+
+| Destino no Artemis | Sentido | Para quê |
+|--------------------|---------|----------|
+| `agencia.<id>.painel.<n>` (tópico) | api-atendimento → api-painel | Eventos de atendimento (senha chamada, em atendimento etc.) |
+| `replay-request` (fila) | api-painel → api-atendimento | Pedido de replay dos atendimentos ativos quando um painel conecta |
+| `painel-heartbeat` (fila) | api-painel → api-atendimento | Liveness do painel (online/offline) |
+| `painel-credencial` (tópico) | api-atendimento → api-painel | Credencial vigente de cada painel (`jti`) e revogações |
+| `painel-credenciais-request` (fila) | api-painel → api-atendimento | Pedido de carga das credenciais vigentes, na subida da `api-painel` |
+
+Por consequência, a `api-painel` só aceita um painel depois de receber a credencial dele pelo broker (ver [Credencial do painel e pareamento](#credencial-do-painel-e-pareamento)).
 
 ---
 
 ## Módulos
 
-- **app-painel** — Interface React usada exclusivamente por usuários com role `admin`. Exibe os atendimentos em curso (CHAMANDO, EM_ATENDIMENTO...) em tempo real via SSE. Cada painel é identificado por agência + número. Detalhes em [README-app-painel.md](README-app-painel.md).
+- **app-painel** — Interface React dos monitores. Não tem login: autentica com a credencial do painel (JWT), guardada no navegador do monitor no pareamento. Exibe os atendimentos em curso (CHAMANDO, EM_ATENDIMENTO...) em tempo real via SSE. Cada painel é identificado por agência + número, que vêm da própria credencial. Detalhes em [README-app-painel.md](README-app-painel.md).
 - **app-atendimento** — Interface React com três perfis: **Triagem** (recepção por CPF, agendamentos, geração de senha), **Atendimento** (estação, chamar próximo, ciclo do atendimento) e **Admin** (painéis, estações, associação painel↔serviço, permissões). Detalhes em [README-app-atendimento.md](README-app-atendimento.md).
-- **api-atendimento** — Backend Spring Boot com persistência em Postgres. Centraliza triagem, fila, atendimento e publicação de eventos no Artemis. Detalhes em [README-api-atendimento.md](README-api-atendimento.md).
-- **api-painel** — Backend Spring Boot sem persistência. Consome os eventos do Artemis (um listener compartilhado no wildcard `agencia.*.painel.*`) e os repassa aos painéis via SSE; solicita replay ao reconectar. Detalhes em [README-api-painel.md](README-api-painel.md).
+- **api-atendimento** — Backend Spring Boot com persistência em Postgres. Centraliza triagem, fila, atendimento e publicação de eventos no Artemis. Emite e revoga as credenciais dos painéis. Detalhes em [README-api-atendimento.md](README-api-atendimento.md).
+- **api-painel** — Backend Spring Boot sem banco. Consome os eventos do Artemis (um listener compartilhado no wildcard `agencia.*.painel.*`) e os repassa aos painéis via SSE; solicita replay ao reconectar. Valida a credencial do painel (assinatura, validade e `jti` vigente) ao abrir o stream. Detalhes em [README-api-painel.md](README-api-painel.md).
 
 A agência do usuário é obtida automaticamente do token JWT (atributo `agencia` no Keycloak) e exibida como campo somente-leitura nas telas.
 
@@ -81,7 +91,25 @@ Realm: `fila-atendimento`. Do Keycloak vêm os **papéis** de acesso:
 
 Atributo do usuário no Keycloak: `agencia` (ex.: `agencia-01`), mapeado no token JWT via protocol mapper.
 
-No deploy Kubernetes (chart Helm do exemplo `fila-atendimento-AMQ-Operator` no projeto k3d-cluster-istio-rancher) o IdP é **externo**: o chart não implanta Keycloak e recebe só o bloco `oidc` do `values.yaml` (issuer, JWKS e, opcionalmente, o ConfigMap com a CA do IdP). Os apps são SPAs (Authorization Code + PKCE S256, sem client secret). Detalhes do laboratório (SSO em `sso.apps.localtest.me`) no README do exemplo `fila-atendimento-AMQ-Operator` do projeto k3d-cluster-istio-rancher. O `docker-compose` continua com o Keycloak local.
+Há exemplos de deploy em Kubernetes no projeto `k3d-cluster-istio-rancher`. O `docker-compose` usa o Keycloak local.
+
+### Credencial do painel e pareamento
+O painel (monitor) **não faz login**. Quem usa Keycloak são os usuários do `app-atendimento`. O painel usa uma **credencial de dispositivo**: um JWT RS256 emitido pela `api-atendimento`, com claims `agencia`, `painel`, `scope=painel:read`, `jti` e `exp` (365 dias por padrão). Ela só permite ler o SSE daquele painel.
+
+Pareamento, do início ao fim:
+1. Um `admin` abre **Configuração > Painéis** no `app-atendimento` e clica **Gerar credencial** (`POST /api/admin/painel/{id}/credencial`).
+2. A `api-atendimento` assina o JWT com a **chave privada**, grava na tabela `painel` só metadados (`credencial_jti`, status `ATIVA`, vencimento, quem criou) e devolve o token **uma única vez**. O token não é persistido. Gerar de novo substitui o `jti` e invalida a credencial anterior.
+3. Ela publica `{agenciaId, painelId, jti, exp}` no tópico `painel-credencial`. A `api-painel` guarda o `jti` vigente de cada `agencia:painel` em memória.
+4. O admin clica **Abrir painel neste computador**: o `app-atendimento` abre `<APP_PAINEL_URL>/#token=<jwt>`. O fragmento não vai ao servidor nem aos logs de acesso. Alternativa: copiar o token e colá-lo na tela **Pareamento** do `app-painel` (`Pareamento.jsx`).
+5. O `app-painel` (`capturarDoFragmento` ou a tela Pareamento) só confere o formato e a validade do token (três partes, `agencia`, `painel` numérico e `exp` no futuro) e o grava no `localStorage` (chave `painel_credencial`, por origem). Remove o fragmento da URL. **Nenhuma API é chamada nesse passo**, e o app não confere a assinatura.
+6. A tela de chamadas abre `GET /api/painel/sse/{agencia}/{painel}` com `Authorization: Bearer <jwt>`. A `api-painel` valida a assinatura com a **chave pública**, `exp`, `iss`, o escopo, que o `jti` seja o vigente e que `agencia`/`painel` da URL sejam os do token. Só então abre o stream.
+
+Efeitos:
+- **Revogar ou gerar de novo:** a `api-painel` derruba a conexão aberta e passa a recusar o token (401/403). O painel mostra o aviso, tenta de novo a cada 30–60 s e oferece **Parear novamente**. Ele nunca apaga a credencial sozinho.
+- **Subida da `api-painel`:** ela pede a carga pela fila `painel-credenciais-request` e a `api-atendimento` republica as vigentes. Até a carga chegar, as conexões levam 401 e o painel tenta de novo. Não há lista de tokens revogados: um token antigo apenas não coincide com o `jti` vigente.
+- **Chaves:** o par RSA fica fora do banco e do git. A privada vai só à `api-atendimento` e a pública à `api-painel`. Trocar o par invalida todas as credenciais emitidas. Local: `infra/painel-credencial/gerar-chave.sh`.
+
+Detalhes: [README-app-painel.md](README-app-painel.md), [README-api-atendimento.md](README-api-atendimento.md#credencial-de-painel) e [README-api-painel.md](README-api-painel.md).
 
 ### Banco de dados (permissões de atendimento)
 
@@ -171,6 +199,7 @@ O painel não está atrelado à estação, e sim ao **serviço**. Ao chamar o pr
 Pontos de projeto importantes — detalhados nos READMEs de módulo:
 - **Por que um broker (Artemis) em vez de REST entre as APIs**, modelo pub/sub e replay ao reconectar: [README-api-painel.md](README-api-painel.md).
 - **Prioridade na fila** (agendados antes de espontâneos), **outbox pattern**, **redelivery** e **DLQ** (reprocessamento e `FALHA_DLQ`): [README-api-atendimento.md](README-api-atendimento.md#resiliência-outbox-redelivery-e-dlq).
+- **Credencial do painel** (emissão, `jti` vigente, revogação e a carga pelo broker): seção [Credencial do painel e pareamento](#credencial-do-painel-e-pareamento) acima.
 - **Heartbeat/liveness dos painéis** e o ping SSE: [README-api-painel.md](README-api-painel.md) e [README-api-atendimento.md](README-api-atendimento.md).
 
 ---
@@ -178,8 +207,11 @@ Pontos de projeto importantes — detalhados nos READMEs de módulo:
 ## Como Executar
 
 ```bash
+# Uma vez: gera o par de chaves RSA da credencial dos painéis (não vai para o git)
+./infra/painel-credencial/gerar-chave.sh
 docker compose down -v && docker compose up -d --build
 ```
+O compose monta `infra/painel-credencial/private.pem` (na `api-atendimento`) e `public.pem` (na `api-painel`). A `api-painel` recusa iniciar sem a chave pública. Na `api-atendimento`, sem a privada, gerar credencial responde 409.
 
 O Keycloak usa H2 em memória e importa apenas os usuários essenciais (~7), com startup rápido (~20–30s). Aguarde o health check antes de acessar as aplicações.
 
@@ -196,7 +228,7 @@ O Keycloak usa H2 em memória e importa apenas os usuários essenciais (~7), com
 | Script                              | Descrição                                                        |
 |-------------------------------------|------------------------------------------------------------------|
 | `01-setup-usuarios-keycloak.sh`     | Cria atendentes no Keycloak (role `atendente`) e no banco (permissões) |
-| `02-teste-painel-sse.sh`            | Abre conexões SSE simulando painéis e exibe eventos em tempo real |
+| `02-teste-painel-sse.sh`            | Gera a credencial de cada painel (admin da agência → `POST /api/admin/painel/{id}/credencial`), abre as conexões SSE com ela e exibe eventos em tempo real. Credenciais novas a cada execução, sem cache |
 | `03-teste-atendimento.sh`           | Teste de carga: triagem → chamada → atendimento → finalização em paralelo |
 | `04-limpar-cache.sh`                | Remove tokens em cache e logs de execuções de teste anteriores |
 
@@ -209,7 +241,8 @@ docker compose up -d --build
 # 2. Cria usuários de teste no Keycloak + banco (idempotente)
 ./teste/01-setup-usuarios-keycloak.sh
 
-# 3. Abre painéis SSE (em outro terminal)
+# 3. Abre painéis SSE (em outro terminal). Gera credenciais novas para os painéis (e cria a
+#    agência/painel no banco se ainda não existirem); a credencial anterior de cada painel deixa de valer
 ./teste/02-teste-painel-sse.sh
 
 # 4. Executa fluxo completo
